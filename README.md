@@ -112,7 +112,7 @@ The four Teme parts always run the same release, and the database is brought up 
 
 ### 7. Settings the file can't carry
 
-- **Health checks**: keep the ones the file gives (**command: exits with 0**). `web`'s runs `teme-healthcheck`, which asks `/up` on `localhost`. Teme answers `/up` only for its own address or `localhost`, so an **http** check, whose Host isn't known, may fail on a site that works.
+- **Health checks**: keep the ones the file gives (**command: exits with 0**). `web`'s runs `teme-healthcheck`, which asks `/up` on `localhost`. Teme answers `/up` only for its own address or `localhost`, and Stackstead's **http** check sends the container's IP as the Host ([#727](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/727)), so an http check fails on a site that works.
 - **`scheduler`, Settings, Resources & copies**: turn on **One copy at a time**, so two schedulers never run side by side during a deploy. Keep it at one copy.
 - **Mail**: for `web`, `worker`, `worker-long` and `scheduler`, open **Settings, Variables** and turn on **Use the workspace's mail** (Stackstead's *Mail* guide). Without mail, Teme writes password resets, invitations and backup alerts to its log instead of sending them.
 
@@ -207,11 +207,18 @@ Stackstead's *Move from Dokploy* makes a Compose stack but doesn't copy its volu
 | A restore that keeps the tables' owner | A dump restore drops owners | Two statements after a restore (Backups, above). |
 | Moving a Compose stack's data from Dokploy | Not yet | Teme's own backup and restore (above). |
 
+Each gap is a Stackstead issue: the superuser login [#740](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/740), a second database [#733](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/733), only `app` dumped [#742](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/742), owners dropped on restore [#743](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/743), running a part as a user [#731](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/731), read-only volumes [#730](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/730), reading a deploy's result [#735](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/735), digests [#744](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/744), `${NAME:-default}` [#745](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/745), generated secrets [#746](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/746), settings in the file [#747](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/747), moving a stack's volumes [#748](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/748), a step before the release step [#732](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/732), the http check's Host [#727](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/727).
+
+Two more things to know:
+
+- **The server must be amd64.** Teme's image is built for amd64 only, and Stackstead refuses it on an arm64 server.
+- **No maintenance step before the release step** ([#732](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/732)). A release that needs maintenance mode needs `php artisan down` by hand, as *Updates* says.
+
+The release step runs in the first part of the group, `web`, with `web`'s volumes, for at most 30 minutes. So `teme:deploy` can back up the media and clear the shared page cache; keep `web` first in the group.
+
 ### Not proved on a real server yet
 
-- **Whether the release step sees the `media` and `page-cache` volumes.** Stackstead's guide says only that it runs "in the new image, with the app's variables". If it doesn't, `teme:deploy` clears a page cache nobody reads, and Teme's backup before a migration holds the database without the media. If pages still look old after a deploy, open a terminal in `web` and run `php artisan teme:cache:clear`.
 - **Which address Stackstead's proxy reaches `web` from.** Teme believes `X-Forwarded-Proto` and `X-Forwarded-For` only from private addresses (`TRUSTED_PROXIES=private`). If the admin sends you to `http://` addresses, set `TRUSTED_PROXIES` to the proxy's address as a Shared variable (Teme's [Proxies and HTTPS](https://github.com/temecms/teme/blob/main/docs/guides/operators/proxies-and-https.md)).
-- **That parts share a volume by its name.** Stackstead's importer keeps named volumes "shared by name in the environment"; the guides don't say so in words.
 
 ## Your site's settings
 
