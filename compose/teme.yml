@@ -1,0 +1,137 @@
+# TemeCMS on Stackstead: import this file with Import Compose file.
+# Guide: the README of temecms-for-stackstead.
+#
+# Before the first deploy, set three Shared variables of the environment,
+# each marked Secret:
+#   TEME_URL           the site's address, with https://
+#   TEME_APP_KEY       base64: and 32 random bytes (the README shows how)
+#   TEME_DB_PASSWORD   the password of Teme's own database login (letters and digits)
+# Stackstead fills ${NAME} from them when it deploys, and blocks a deploy
+# until all three are set.
+#
+# Each Teme part runs the same image, at one release's exact tag. Stackstead
+# gives every part its own command; the image's entrypoint stays the same.
+# teme:deploy runs as the deploy group's release step, never here.
+
+# What every part of the site reads: its address, its key and its database.
+# DB_* name Teme's own limited login, never the database's owner: the README
+# says how to make it once. The parts are not linked to teme-db, so no
+# DATABASE_URL from Stackstead replaces this login.
+x-teme-environment: &teme-environment
+    APP_URL: ${TEME_URL}
+    APP_KEY: ${TEME_APP_KEY}
+    DB_HOST: teme-db
+    DB_PORT: '5432'
+    DB_DATABASE: app
+    DB_USERNAME: teme
+    DB_PASSWORD: ${TEME_DB_PASSWORD}
+    TEME_VERIFY_DATABASE: app_verify
+    PGCONNECT_TIMEOUT: '3'
+    PAGE_CACHE_DRIVER: static
+
+# Every part sees the same media and page cache, or a worker writes where web
+# doesn't read.
+x-teme-volumes: &teme-volumes
+    - media:/var/www/html/storage/app
+    - page-cache:/var/www/html/storage/page-cache
+
+services:
+    web:
+        image: ghcr.io/temecms/teme:1.7.0
+        environment:
+            <<: *teme-environment
+            # About 80 MB each, so 10 fit in 1 GB. Raise it with the memory limit.
+            PHP_FPM_PM_MAX_CHILDREN: '10'
+        volumes: *teme-volumes
+        ports:
+            - '8080'
+        healthcheck:
+            test: ['CMD', 'teme-healthcheck']
+            interval: 10s
+            timeout: 5s
+            retries: 3
+            start_period: 2m
+        stop_grace_period: 30s
+        deploy:
+            resources:
+                limits:
+                    cpus: '1'
+                    memory: 1g
+
+    # The default queue: as many workers as TEME_QUEUE_WORKERS says (1 to 8),
+    # each about 512 MB.
+    worker:
+        image: ghcr.io/temecms/teme:1.7.0
+        command:
+            [
+                '/usr/local/lib/teme/queue-workers',
+                'php',
+                'artisan',
+                'queue:work',
+                '--tries=3',
+                '--max-time=3600',
+                '--memory=512',
+            ]
+        environment: *teme-environment
+        volumes: *teme-volumes
+        healthcheck:
+            test: ['CMD', 'healthcheck-queue']
+            start_period: 10s
+        stop_grace_period: 6m
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.5'
+                    memory: 768m
+
+    # The long jobs' own worker, on the long queue's own connection. Without
+    # it, long jobs wait for ever.
+    worker-long:
+        image: ghcr.io/temecms/teme:1.7.0
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                'database-long',
+                '--queue=long',
+                '--tries=3',
+                '--max-time=3600',
+                '--memory=512',
+            ]
+        environment: *teme-environment
+        volumes: *teme-volumes
+        healthcheck:
+            test: ['CMD', 'healthcheck-queue']
+            start_period: 10s
+        stop_grace_period: 6m
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.5'
+                    memory: 1536m
+
+    # Every timed job, backups among them; its grace period lets a backup in
+    # progress finish. One copy only.
+    scheduler:
+        image: ghcr.io/temecms/teme:1.7.0
+        command: ['php', 'artisan', 'schedule:work']
+        environment: *teme-environment
+        volumes: *teme-volumes
+        healthcheck:
+            test: ['CMD', 'healthcheck-schedule']
+            start_period: 10s
+        stop_grace_period: 30m
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.25'
+                    memory: 512m
+
+    # Offered as a PostgreSQL 18 that Stackstead runs: choose Managed database.
+    teme-db:
+        image: postgres:18
+
+volumes:
+    media:
+    page-cache:
