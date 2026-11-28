@@ -8,16 +8,17 @@
 | `meta.json` | The installer's own version, the Teme release it installs, and that release's image digest. |
 | `scripts/check.py` | Checks the installer before it is published. |
 | `scripts/bump.py` | Moves the installer to a new Teme release. |
-| `scripts/make_secrets.py` | Prints new secrets for a person installing. |
 
 ## The rules the Compose file keeps
 
-Stackstead's Import Compose file refuses a whole file for a key it doesn't know, accepts some keys without carrying them over, fills only plain `${NAME}`, and reads an image as name and tag. `scripts/check.py` holds the file to that:
+Stackstead's Import Compose file refuses a whole file for a key it doesn't know, and reports the keys it accepts but doesn't carry over. `scripts/check.py` holds the file to what Teme needs from it:
 
-- only the keys the import carries over: `image`, `command`, `environment`, `volumes`, `ports`, `healthcheck`, `stop_grace_period`, `deploy`;
-- `${NAME}` only for the three Shared variables a person sets, never `${NAME:-default}`, and never a name the service itself sets;
-- an exact tag, never a digest or `latest`; the digest lives in `meta.json`;
-- no `depends_on`: it would link a part to `teme-db`, and the `DATABASE_URL` that brings would replace Teme's own login.
+- only keys the import carries over as written: `image`, `command`, `entrypoint`, `user`, `environment`, `volumes` (with `:ro`), `ports`, `healthcheck`, `stop_grace_period`, `deploy`, `depends_on`, and the `x-stackstead` block;
+- `web` first, since the release step runs in a copy of the deploy group's first part, with its volumes;
+- every Teme part linked to `teme-db` through `depends_on`, and none setting `DB_*` or `DATABASE_URL` itself;
+- `${TEME_URL:?…}` and `${APP_KEY}` the only required variables (the import makes `APP_KEY`), and each media setting with its default;
+- every Teme image pinned as `name:tag@digest`, the digest the one in `meta.json`;
+- the installer alone writes `extensions`, as user 9990 with its own entrypoint, and its own empty values keep the bucket's keys, the mail password and the GitHub token out of it.
 
 ## Making a change
 

@@ -2,6 +2,20 @@
 
 The installer has its own version. A change of Teme release is a new patch version that says which release it installs; a change to the installer itself is its own patch version (the middle number only for a real batch of new features). A change to the documentation alone needs no version. Each entry says whether the Compose file changed. A site keeps the release it was deployed with until you deploy a new tag.
 
+## 1.1.0 — 2026-11-28
+
+- Installs Teme 1.8.1.
+
+### Changed (the Compose file changed)
+
+- Every part is linked to `teme-db` and signs in with the user Stackstead makes for it, which isn't a superuser. The hand-made login is gone.
+- `APP_KEY` is made by the import. `TEME_URL` is the only setting you type.
+- The deploy group, its release step, and one copy at a time for the scheduler come from the file (`x-stackstead`).
+- The plugin installer is back: its own user (9990), its own entrypoint, the only part that writes the `extensions` volume, which the others mount read-only. Plugins and themes install from the admin again.
+- The image is pinned by its tag and digest.
+- The media settings are named in the file, with their defaults, so a Shared value reaches every site part and none of the bucket's keys reach the installer.
+- The spare `app_verify` database is optional, with its own login; Teme's weekly test restore is off until you make it.
+
 ## 1.0.0 — 2026-11-27
 
 - Installs Teme 1.7.0.
