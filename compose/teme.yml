@@ -1,43 +1,56 @@
 # TemeCMS on Stackstead: import this file with Import Compose file.
 # Guide: the README of temecms-for-stackstead.
 #
-# Before the first deploy, set three Shared variables of the environment,
-# each marked Secret:
-#   TEME_URL           the site's address, with https://
-#   TEME_APP_KEY       base64: and 32 random bytes (the README shows how)
-#   TEME_DB_PASSWORD   the password of Teme's own database login (letters and digits)
-# Stackstead fills ${NAME} from them when it deploys, and blocks a deploy
-# until all three are set.
+# Before the first deploy, set one Shared variable of the environment:
+#   TEME_URL   the site's address, with https://
+# Stackstead makes APP_KEY when it imports the file, and every part signs in
+# to teme-db with a login of its own that owns Teme's tables.
 #
-# Each Teme part runs the same image, at one release's exact tag. Stackstead
-# gives every part its own command; the image's entrypoint stays the same.
-# teme:deploy runs as the deploy group's release step, never here.
+# Each Teme part runs the same image, pinned by its release's tag and digest.
+# The x-stackstead block puts every Teme part in the deploy group teme, whose
+# release step is teme:deploy. web comes first: the release step runs in a
+# copy of the group's first part, with its volumes.
 
-# What every part of the site reads: its address, its key and its database.
-# DB_* name Teme's own limited login, never the database's owner: the README
-# says how to make it once. The parts are not linked to teme-db, so no
-# DATABASE_URL from Stackstead replaces this login.
+# What every part of the site reads. DATABASE_URL comes from teme-db, which
+# each part depends on.
 x-teme-environment: &teme-environment
-    APP_URL: ${TEME_URL}
-    APP_KEY: ${TEME_APP_KEY}
-    DB_HOST: teme-db
-    DB_PORT: '5432'
-    DB_DATABASE: app
-    DB_USERNAME: teme
-    DB_PASSWORD: ${TEME_DB_PASSWORD}
-    TEME_VERIFY_DATABASE: app_verify
+    APP_URL: ${TEME_URL:?set TEME_URL to the site's https:// address}
+    APP_KEY: ${APP_KEY}
     PGCONNECT_TIMEOUT: '3'
     PAGE_CACHE_DRIVER: static
+    TEME_EXTENSIONS_PATH: /var/teme/extensions
+    # Media in object storage (Teme's object-storage guide): every part reads
+    # the same disks, or a worker writes where web doesn't read.
+    MEDIA_STORAGE: ${MEDIA_STORAGE:-server}
+    MEDIA_DISK: ${MEDIA_DISK:-}
+    MEDIA_ORIGINALS_DISK: ${MEDIA_ORIGINALS_DISK:-}
+    MEDIA_URL: ${MEDIA_URL:-}
+    MEDIA_BUCKET: ${MEDIA_BUCKET:-}
+    MEDIA_ORIGINALS_BUCKET: ${MEDIA_ORIGINALS_BUCKET:-}
+    MEDIA_BUCKET_ROOT: ${MEDIA_BUCKET_ROOT:-}
+    MEDIA_ORIGINALS_BUCKET_ROOT: ${MEDIA_ORIGINALS_BUCKET_ROOT:-}
+    MEDIA_BUCKET_ENDPOINT: ${MEDIA_BUCKET_ENDPOINT:-}
+    MEDIA_BUCKET_REGION: ${MEDIA_BUCKET_REGION:-}
+    MEDIA_BUCKET_PATH_STYLE: ${MEDIA_BUCKET_PATH_STYLE:-}
+    MEDIA_BUCKET_ACCESS_KEY_ID: ${MEDIA_BUCKET_ACCESS_KEY_ID:-}
+    MEDIA_BUCKET_SECRET_ACCESS_KEY: ${MEDIA_BUCKET_SECRET_ACCESS_KEY:-}
+    MEDIA_BUCKET_URL: ${MEDIA_BUCKET_URL:-}
+    MEDIA_BUCKET_ACL: ${MEDIA_BUCKET_ACL:-}
 
-# Every part sees the same media and page cache, or a worker writes where web
-# doesn't read.
+# Every part that runs the site sees the same media and page cache, and reads
+# the plugins and themes the installer writes.
 x-teme-volumes: &teme-volumes
     - media:/var/www/html/storage/app
     - page-cache:/var/www/html/storage/page-cache
+    - extensions:/var/teme/extensions:ro
+
+x-teme-group: &teme-group
+    deploy-group: teme
+    release-step: php artisan teme:deploy
 
 services:
     web:
-        image: ghcr.io/temecms/teme:1.7.0
+        image: ghcr.io/temecms/teme:1.8.1@sha256:4f731d0fa6fbb3d976b68077c668c98af424096ed391deeeeaa899b6b1b49af0
         environment:
             <<: *teme-environment
             # About 80 MB each, so 10 fit in 1 GB. Raise it with the memory limit.
@@ -45,6 +58,8 @@ services:
         volumes: *teme-volumes
         ports:
             - '8080'
+        # Teme answers /up only for its own address or localhost, so the check
+        # runs inside the part.
         healthcheck:
             test: ['CMD', 'teme-healthcheck']
             interval: 10s
@@ -52,16 +67,18 @@ services:
             retries: 3
             start_period: 2m
         stop_grace_period: 30s
+        depends_on: [teme-db]
         deploy:
             resources:
                 limits:
                     cpus: '1'
                     memory: 1g
+        x-stackstead: *teme-group
 
     # The default queue: as many workers as TEME_QUEUE_WORKERS says (1 to 8),
     # each about 512 MB.
     worker:
-        image: ghcr.io/temecms/teme:1.7.0
+        image: ghcr.io/temecms/teme:1.8.1@sha256:4f731d0fa6fbb3d976b68077c668c98af424096ed391deeeeaa899b6b1b49af0
         command:
             [
                 '/usr/local/lib/teme/queue-workers',
@@ -78,16 +95,18 @@ services:
             test: ['CMD', 'healthcheck-queue']
             start_period: 10s
         stop_grace_period: 6m
+        depends_on: [teme-db]
         deploy:
             resources:
                 limits:
                     cpus: '0.5'
                     memory: 768m
+        x-stackstead: *teme-group
 
     # The long jobs' own worker, on the long queue's own connection. Without
     # it, long jobs wait for ever.
     worker-long:
-        image: ghcr.io/temecms/teme:1.7.0
+        image: ghcr.io/temecms/teme:1.8.1@sha256:4f731d0fa6fbb3d976b68077c668c98af424096ed391deeeeaa899b6b1b49af0
         command:
             [
                 'php',
@@ -105,16 +124,18 @@ services:
             test: ['CMD', 'healthcheck-queue']
             start_period: 10s
         stop_grace_period: 6m
+        depends_on: [teme-db]
         deploy:
             resources:
                 limits:
                     cpus: '0.5'
                     memory: 1536m
+        x-stackstead: *teme-group
 
     # Every timed job, backups among them; its grace period lets a backup in
-    # progress finish. One copy only.
+    # progress finish. One copy at a time, so two never run side by side.
     scheduler:
-        image: ghcr.io/temecms/teme:1.7.0
+        image: ghcr.io/temecms/teme:1.8.1@sha256:4f731d0fa6fbb3d976b68077c668c98af424096ed391deeeeaa899b6b1b49af0
         command: ['php', 'artisan', 'schedule:work']
         environment: *teme-environment
         volumes: *teme-volumes
@@ -122,11 +143,54 @@ services:
             test: ['CMD', 'healthcheck-schedule']
             start_period: 10s
         stop_grace_period: 30m
+        depends_on: [teme-db]
         deploy:
             resources:
                 limits:
                     cpus: '0.25'
                     memory: 512m
+        x-stackstead:
+            <<: *teme-group
+            one-copy-at-a-time: true
+
+    # Installs, updates and removes the plugins and themes asked for from the
+    # admin: the only part that writes the extensions volume. It runs as its
+    # own user, with its own entrypoint, since the image's start step writes
+    # caches this user can't write. Its own empty values keep the media keys,
+    # the mail password and the GitHub token out of it, even when they are
+    # Shared variables; Composer, which it runs, gets none of the site's.
+    installer:
+        image: ghcr.io/temecms/teme:1.8.1@sha256:4f731d0fa6fbb3d976b68077c668c98af424096ed391deeeeaa899b6b1b49af0
+        user: '9990:9990'
+        entrypoint: ['php', 'artisan', 'teme:installer']
+        environment:
+            APP_URL: ${TEME_URL:?set TEME_URL to the site's https:// address}
+            APP_KEY: ${APP_KEY}
+            PGCONNECT_TIMEOUT: '3'
+            PAGE_CACHE_DRIVER: static
+            TEME_EXTENSIONS_PATH: /var/teme/extensions
+            TEME_EXTENSIONS_ROLE: installer
+            MEDIA_BUCKET_ACCESS_KEY_ID: ''
+            MEDIA_BUCKET_SECRET_ACCESS_KEY: ''
+            MAIL_PASSWORD: ''
+            TEME_GITHUB_TOKEN: ''
+        volumes:
+            - extensions:/var/teme/extensions
+        healthcheck:
+            test: ['CMD', 'test', '-f', '/tmp/teme-installer-ready']
+            interval: 5s
+            retries: 3
+            start_period: 15m
+        stop_grace_period: 2m
+        depends_on: [teme-db]
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.5'
+                    memory: 1g
+        x-stackstead:
+            <<: *teme-group
+            one-copy-at-a-time: true
 
     # Offered as a PostgreSQL 18 that Stackstead runs: choose Managed database.
     teme-db:
@@ -135,3 +199,4 @@ services:
 volumes:
     media:
     page-cache:
+    extensions:
