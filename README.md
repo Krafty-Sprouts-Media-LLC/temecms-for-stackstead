@@ -4,7 +4,7 @@ Install [Teme](https://github.com/temecms/teme) on [Stackstead](https://github.c
 
 | Part | What it does |
 |---|---|
-| `web` | The site and the admin, on port 8080. |
+| `web` | The site and the admin. Stackstead's proxy serves it, on its port 8080. |
 | `worker` | The default queue: emails, image sizes, imports. |
 | `worker-long` | The long jobs' queue. |
 | `scheduler` | Every timed job, Teme's own backups among them. One copy at a time. |
@@ -27,7 +27,9 @@ In Stackstead, open **Projects**, **New project**, name it (for example `Blog`),
 
 ### 2. Import the Compose file
 
-1. On the project page, with `production` chosen, choose **Import Compose file**.
+Install through **Import a Compose file**, not through **Add an app**. Add an app reads only a Compose file at the top of a repository, and today it fails on a repository with no `.env.example` ([#897](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/897)).
+
+1. On the project page, with `production` chosen, open the app's **⋯** menu and choose **Import a Compose file**.
 2. Paste the whole of [`compose/teme.yml`](compose/teme.yml) and choose **Check the file**.
 3. Under **Services it will make**, set `teme-db` to **Becomes: Managed database** (PostgreSQL 18).
 4. Choose **Import, staged**.
@@ -44,9 +46,10 @@ The import does the rest from the file:
 
 On the project page, under **Shared variables** for `production`, add `TEME_URL`: the site's address, with `https://`. Until your own domain is set up, use the temporary address Stackstead gives `web`, for example `https://web.203-0-113-7.sslip.io`. The deploy is blocked until it is set.
 
-### 4. Mail
+### 4. Mail and web's health check
 
-For `web`, `worker`, `worker-long` and `scheduler`, open **Settings, Variables** and turn on **Use the workspace's mail** (Stackstead's *Mail* guide). Leave it off for `installer`. Without mail, Teme writes password resets, invitations and backup alerts to its log instead of sending them.
+- For `web`, `worker`, `worker-long` and `scheduler`, open **Settings, Variables** and turn on **Use the workspace's mail** (Stackstead's *Mail* guide). Leave it off for `installer`. Without mail, Teme writes password resets, invitations and backup alerts to its log instead of sending them.
+- On `web`, open **Settings, Health check** and choose **http: a path answers**, path `/up`, port `8080`. A Compose file can only give a command check, which the file does, and which works too; the http check is Stackstead's way for a site. The other parts keep their command checks: they have no web side.
 
 ### 5. Deploy
 
@@ -123,8 +126,10 @@ Stackstead's *Move from Dokploy* can copy a Compose stack's volumes. But the Dok
 | What Teme needs | What this installer does |
 |---|---|
 | A spare database for the weekly test restore ([#733](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/733)) | Left off; you can make it once by hand, above. |
-| The admin's **Update** button | Teme's updater speaks to Dokploy only. Stackstead can now start a deploy and report how it went, so a Stackstead driver in Teme can come; until then, **Deploy a tag**. |
-| The plugin installer checks installed plugins before the site starts | Stackstead starts a group's parts together, so on an update `web` may start a moment before the installer has checked the installed plugins and themes against the new release. A first install has none, so it only matters on updates of a site with plugins installed from the admin. |
+| The plugin installer checks installed plugins before the site starts ([#881](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/881)) | Stackstead starts a group's parts together, so on an update `web` may start a moment before the installer has checked the installed plugins and themes against the new release. A first install has none, so it only matters on updates of a site with plugins installed from the admin. |
+| Installing from the repository with **Add an app** ([#897](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/897)) | Install through **Import a Compose file** (step 2). |
+
+The admin's **Update** button is Teme's to add, not Stackstead's: Stackstead can start a deploy and report how it went, and Teme's updater doesn't speak to it yet ([temecms/teme#837](https://github.com/temecms/teme/issues/837)). Until it does, update with **Deploy a tag**.
 
 ## Your site's settings
 

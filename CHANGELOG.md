@@ -2,6 +2,14 @@
 
 The installer has its own version. A change of Teme release is a new patch version that says which release it installs; a change to the installer itself is its own patch version (the middle number only for a real batch of new features). A change to the documentation alone needs no version. Each entry says whether the Compose file changed. A site keeps the release it was deployed with until you deploy a new tag.
 
+## 1.1.1 — 2026-11-28
+
+### Changed (the Compose file changed)
+
+- `web` gives its port with `expose`, and no part has `ports:`: Stackstead's proxy publishes the site itself, and a published port written with a variable makes Stackstead refuse the whole file.
+- The check refuses a `localhost` address in any value: Stackstead copies such values, and they override a linked database's address.
+- The README installs through the app's ⋯ menu, **Import a Compose file**, not **Add an app**, which reads only a Compose file at the top of a repository. It also sets `web`'s **http** health check, and its gaps table lists only what is still true.
+
 ## 1.1.0 — 2026-11-28
 
 - Installs Teme 1.8.1.
