@@ -56,10 +56,12 @@ services:
             # About 80 MB each, so 10 fit in 1 GB. Raise it with the memory limit.
             PHP_FPM_PM_MAX_CHILDREN: '10'
         volumes: *teme-volumes
-        ports:
+        # The port web answers on, for Stackstead's proxy, which publishes the
+        # site itself: nothing is published on the server.
+        expose:
             - '8080'
-        # Teme answers /up only for its own address or localhost, so the check
-        # runs inside the part.
+        # Run inside the part. Stackstead's http check (path /up, port 8080) can
+        # replace it in web's Settings.
         healthcheck:
             test: ['CMD', 'teme-healthcheck']
             interval: 10s

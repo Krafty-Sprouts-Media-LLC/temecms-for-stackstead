@@ -65,7 +65,7 @@ SERVICE_KEYS = set("""annotations attach blkio_config build cap_add cap_drop cgr
     runtime scale security_opt shm_size stdin_open stop_grace_period stop_signal storage_opt sysctls tmpfs tty ulimits
     user userns_mode uts volumes volumes_from working_dir""".split())
 # Of those, the ones this file may use: Stackstead carries each over as written.
-CARRIED = {"image", "command", "entrypoint", "user", "environment", "volumes", "ports", "healthcheck", "stop_grace_period", "deploy", "depends_on", "x-stackstead"}
+CARRIED = {"image", "command", "entrypoint", "user", "environment", "volumes", "expose", "healthcheck", "stop_grace_period", "deploy", "depends_on", "x-stackstead"}
 MAKERS_TALK = re.compile(r"\bI-\d+|\bwe\b|decided|the owner|for now|not finished|\b20\d\d-\d\d-\d\d\b", re.I)
 SEMVER = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 
@@ -204,12 +204,15 @@ def check_compose(meta: dict) -> None:
             problem(f"{name} must mount media and page-cache, and extensions read-only.")
     if services["web"]["environment"].get("PHP_FPM_PM_MAX_CHILDREN") != "10":
         problem("web must set PHP_FPM_PM_MAX_CHILDREN to 10.")
-    ports = services["web"].get("ports", [])
-    if len(ports) != 1 or ports[0].get("target") != 8080 or ports[0].get("published"):
-        problem("web's one port must be 8080, unpublished: Stackstead serves it at its address.")
-    for name in PARTS[1:]:
+    if [str(port) for port in services["web"].get("expose", [])] != ["8080"]:
+        problem("web must expose 8080 alone: Stackstead's proxy serves it at the site's address.")
+    for name in PARTS:
         if services[name].get("ports"):
-            problem(f"{name} must have no port.")
+            problem(f"{name} must publish no port: Stackstead's proxy publishes the site itself.")
+        if name != "web" and services[name].get("expose"):
+            problem(f"{name} must expose no port.")
+    if re.search(r"localhost|127\.0\.0\.1", values):
+        problem("No localhost address in a value: Stackstead copies it, and it overrides a linked database's address.")
 
     installer = services["installer"]
     if installer.get("user") != "9990:9990":

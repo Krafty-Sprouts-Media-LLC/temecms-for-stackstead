@@ -114,6 +114,14 @@ class CheckTest(unittest.TestCase):
         self.change("            one-copy-at-a-time: true\n", "")
         self.assertProblem("scheduler's x-stackstead")
 
+    def test_a_published_port_fails(self) -> None:
+        self.change("        expose:\n            - '8080'\n", "        ports:\n            - '8080:8080'\n")
+        self.assertProblem("must publish no port")
+
+    def test_a_localhost_value_fails(self) -> None:
+        self.change("PAGE_CACHE_DRIVER: static\n    TEME_EXTENSIONS_PATH", "PAGE_CACHE_DRIVER: static\n    REDIS_HOST: localhost\n    TEME_EXTENSIONS_PATH")
+        self.assertProblem("No localhost address")
+
     def test_a_database_that_isnt_postgresql_18_fails(self) -> None:
         self.change("image: postgres:18\n", "image: postgres:17\n")
         self.assertProblem("teme-db must be image postgres:18")
