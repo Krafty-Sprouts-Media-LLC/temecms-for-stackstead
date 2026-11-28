@@ -1,11 +1,10 @@
-"""Tests for scripts/check.py, scripts/bump.py and scripts/make_secrets.py.
+"""Tests for scripts/check.py and scripts/bump.py. Nothing here names a Teme release, so a move to a new one never
+breaks them.
 
   python3 -m unittest discover -s tests
 """
 
-import base64
 import json
-import re
 import shutil
 import sys
 import tempfile
@@ -17,9 +16,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import bump  # noqa: E402
 import check  # noqa: E402
-import make_secrets as site_secrets  # noqa: E402
 
 DIGEST = "sha256:" + "a" * 64
+META = json.loads((ROOT / "meta.json").read_text(encoding="utf-8"))
+IMAGE = f"{META['teme']['image']}:{META['teme']['version']}@{META['teme']['digest']}"
 
 
 def copy_of_repository() -> Path:
@@ -32,23 +32,18 @@ def copy_of_repository() -> Path:
     return root
 
 
-class Checked:
-    """Runs check.py against a copy of the repository, and gives back its problems."""
-
-    def __init__(self, root: Path) -> None:
-        self.root = root
-
-    def problems(self) -> list:
-        saved = (check.ROOT, check.META, check.README, check.CHANGELOG)
-        check.ROOT, check.META = self.root, self.root / "meta.json"
-        check.README, check.CHANGELOG = self.root / "README.md", self.root / "CHANGELOG.md"
+def problems_in(root: Path) -> list:
+    """What check.py finds in a copy of the repository."""
+    saved = (check.ROOT, check.META, check.README, check.CHANGELOG)
+    check.ROOT, check.META = root, root / "meta.json"
+    check.README, check.CHANGELOG = root / "README.md", root / "CHANGELOG.md"
+    check.problems.clear()
+    try:
+        check.main([])
+        return list(check.problems)
+    finally:
+        check.ROOT, check.META, check.README, check.CHANGELOG = saved
         check.problems.clear()
-        try:
-            check.main([])
-            return list(check.problems)
-        finally:
-            check.ROOT, check.META, check.README, check.CHANGELOG = saved
-            check.problems.clear()
 
 
 class CheckTest(unittest.TestCase):
@@ -66,42 +61,58 @@ class CheckTest(unittest.TestCase):
         path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
     def assertProblem(self, words: str) -> None:
-        found = Checked(self.root).problems()
+        found = problems_in(self.root)
         self.assertTrue(any(words in sentence for sentence in found), f"no problem with {words!r} in {found}")
 
     def test_the_installer_as_it_is_passes(self) -> None:
-        self.assertEqual([], Checked(self.root).problems())
+        self.assertEqual([], problems_in(self.root))
 
     def test_a_key_stackstead_refuses_fails(self) -> None:
         self.change("        stop_grace_period: 30s\n", "        stop_grace_period: 30s\n        env_file: .env\n")
         self.assertProblem("env_file makes Stackstead refuse the file")
 
-    def test_a_key_stackstead_drops_fails(self) -> None:
-        self.change("        stop_grace_period: 30s\n", "        stop_grace_period: 30s\n        user: '9990:9990'\n")
-        self.assertProblem("user is not carried over")
+    def test_a_key_this_file_doesnt_use_fails(self) -> None:
+        self.change("        stop_grace_period: 30s\n", "        stop_grace_period: 30s\n        init: true\n")
+        self.assertProblem("init is not one this file uses")
 
-    def test_a_default_in_a_reference_fails(self) -> None:
-        self.change("PAGE_CACHE_DRIVER: static", "PAGE_CACHE_DRIVER: ${PAGE_CACHE_DRIVER:-static}")
-        self.assertProblem("fills only plain ${NAME}")
-
-    def test_a_digest_in_the_file_fails(self) -> None:
-        self.change("image: ghcr.io/temecms/teme:1.7.0\n", f"image: ghcr.io/temecms/teme:1.7.0@{DIGEST}\n")
-        self.assertProblem("no digest")
-
-    def test_a_part_on_another_release_fails(self) -> None:
+    def test_web_must_come_first(self) -> None:
         text = self.compose.read_text(encoding="utf-8")
-        version = json.loads((self.root / "meta.json").read_text(encoding="utf-8"))["teme"]["version"]
-        last = text.rfind(f"ghcr.io/temecms/teme:{version}")
-        self.compose.write_text(text[:last] + "ghcr.io/temecms/teme:0.0.1" + text[last + len(f"ghcr.io/temecms/teme:{version}"):], encoding="utf-8")
-        self.assertProblem("the release meta.json names")
+        web = text.index("    web:\n")
+        worker = text.index("    # The default queue")
+        self.compose.write_text(text[:web] + text[worker:text.index("    # The long jobs")] + text[web:worker] + text[text.index("    # The long jobs"):], encoding="utf-8")
+        self.assertProblem("web must be the file's first service")
 
-    def test_a_link_to_the_database_fails(self) -> None:
-        self.change("        stop_grace_period: 30s\n", "        stop_grace_period: 30s\n        depends_on: [teme-db]\n")
-        self.assertProblem("must not depend on anything")
+    def test_another_required_variable_fails(self) -> None:
+        self.change("PAGE_CACHE_DRIVER: static\n    TEME_EXTENSIONS_PATH", "PAGE_CACHE_DRIVER: ${PAGE_CACHE_DRIVER}\n    TEME_EXTENSIONS_PATH")
+        self.assertProblem("${PAGE_CACHE_DRIVER}")
 
-    def test_database_url_in_a_part_fails(self) -> None:
-        self.change("    PAGE_CACHE_DRIVER: static\n", "    PAGE_CACHE_DRIVER: static\n    DATABASE_URL: postgresql://teme@teme-db/app\n")
-        self.assertProblem("must not set DATABASE_URL")
+    def test_a_part_without_the_digest_fails(self) -> None:
+        self.change(f"image: {IMAGE}\n", f"image: {IMAGE.split('@')[0]}\n")
+        self.assertProblem("the release and digest meta.json names")
+
+    def test_a_part_not_linked_to_the_database_fails(self) -> None:
+        self.change("        depends_on: [teme-db]\n", "")
+        self.assertProblem("must depend on teme-db alone")
+
+    def test_a_part_with_its_own_login_fails(self) -> None:
+        self.change("    PGCONNECT_TIMEOUT: '3'\n", "    PGCONNECT_TIMEOUT: '3'\n    DB_USERNAME: teme\n")
+        self.assertProblem("must not set DB_USERNAME")
+
+    def test_a_site_part_that_writes_extensions_fails(self) -> None:
+        self.change("extensions:/var/teme/extensions:ro", "extensions:/var/teme/extensions")
+        self.assertProblem("extensions read-only")
+
+    def test_an_installer_with_the_bucket_key_fails(self) -> None:
+        self.change("            MEDIA_BUCKET_SECRET_ACCESS_KEY: ''\n", "            MEDIA_BUCKET_SECRET_ACCESS_KEY: ${MEDIA_BUCKET_SECRET_ACCESS_KEY:-}\n")
+        self.assertProblem("The installer's environment must be exactly")
+
+    def test_an_installer_as_the_site_user_fails(self) -> None:
+        self.change("        user: '9990:9990'\n", "")
+        self.assertProblem("its own user, 9990:9990")
+
+    def test_a_scheduler_with_several_copies_fails(self) -> None:
+        self.change("            one-copy-at-a-time: true\n", "")
+        self.assertProblem("scheduler's x-stackstead")
 
     def test_a_database_that_isnt_postgresql_18_fails(self) -> None:
         self.change("image: postgres:18\n", "image: postgres:17\n")
@@ -113,17 +124,12 @@ class CheckTest(unittest.TestCase):
         (self.root / "meta.json").write_text(json.dumps(meta, indent=4), encoding="utf-8")
         self.assertProblem("CHANGELOG.md's newest heading")
 
-    def test_a_readme_without_the_role_fails(self) -> None:
-        self.change("CREATE DATABASE app_verify OWNER teme", "CREATE DATABASE app_verify", self.root / "README.md")
-        self.assertProblem("CREATE DATABASE app_verify OWNER teme")
-
 
 class BumpTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = copy_of_repository()
-        meta = json.loads((ROOT / "meta.json").read_text(encoding="utf-8"))
-        self.was = meta["teme"]["version"]
-        major, minor, patch = (int(part) for part in meta["version"].split("."))
+        self.was = META["teme"]["version"]
+        major, minor, patch = (int(part) for part in META["version"].split("."))
         self.next = f"{major}.{minor}.{patch + 1}"
 
     def tearDown(self) -> None:
@@ -139,15 +145,14 @@ class BumpTest(unittest.TestCase):
         self.assertEqual("The installer installs 99.0.0 now.", said)
         self.assertEqual({"version": "99.0.0", "image": "ghcr.io/temecms/teme", "digest": DIGEST}, meta["teme"])
         self.assertEqual(self.next, meta["version"])
-        self.assertEqual(4, compose.count("image: ghcr.io/temecms/teme:99.0.0"))
+        self.assertEqual(5, compose.count(f"image: ghcr.io/temecms/teme:99.0.0@{DIGEST}"))
         self.assertNotIn(f"teme:{self.was}", compose)
         self.assertIn("Teme 99.0.0", readme)
-        self.assertNotIn(f"Teme {self.was}.", readme)
         self.assertIn(f"## {self.next} — 2026-12-01\n\n- Installs Teme 99.0.0.\n", changelog)
 
     def test_leaves_an_installer_that_passes_its_checks(self) -> None:
         bump.bump("99.0.0", DIGEST, self.root)
-        self.assertEqual([], Checked(self.root).problems())
+        self.assertEqual([], problems_in(self.root))
 
     def test_never_moves_back(self) -> None:
         before = (self.root / "meta.json").read_text(encoding="utf-8")
@@ -155,27 +160,13 @@ class BumpTest(unittest.TestCase):
         self.assertEqual(before, (self.root / "meta.json").read_text(encoding="utf-8"))
 
     def test_refuses_what_isnt_a_release_or_a_digest(self) -> None:
-        with self.assertRaises(ValueError):
-            bump.bump("latest", DIGEST, self.root)
-        with self.assertRaises(ValueError):
-            bump.bump("v99.0.0", DIGEST, self.root)
-        with self.assertRaises(ValueError):
-            bump.bump("99.0.0", "sha256:short", self.root)
+        for version, digest in (("latest", DIGEST), ("v99.0.0", DIGEST), ("99.0.0", "sha256:short")):
+            with self.subTest(version=version, digest=digest), self.assertRaises(ValueError):
+                bump.bump(version, digest, self.root)
 
     def test_orders_prereleases_before_the_release(self) -> None:
         self.assertLess(bump.key("1.0.0-alpha.1"), bump.key("1.0.0-rc.1"))
         self.assertLess(bump.key("1.0.0-rc.1"), bump.key("1.0.0"))
-
-
-class SecretsTest(unittest.TestCase):
-    def test_the_app_key_is_base64_of_32_bytes(self) -> None:
-        key = site_secrets.app_key()
-        self.assertTrue(key.startswith("base64:"))
-        self.assertEqual(32, len(base64.b64decode(key.removeprefix("base64:"), validate=True)))
-
-    def test_the_password_is_64_hex_digits_and_new_each_time(self) -> None:
-        self.assertRegex(site_secrets.db_password(), re.compile(r"^[0-9a-f]{64}$"))
-        self.assertNotEqual(site_secrets.db_password(), site_secrets.db_password())
 
 
 if __name__ == "__main__":

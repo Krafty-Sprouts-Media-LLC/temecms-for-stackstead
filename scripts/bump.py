@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Moves the installer to a Teme release: the image tag of every Teme part in the Compose file, the release and its
+"""Moves the installer to a Teme release: the image tag and digest of every Teme part in the Compose file, the release and its
 digest in meta.json, the release named in the README, and a new patch version of the installer with "Installs Teme X."
 under its own heading in CHANGELOG.md.
 
@@ -48,8 +48,9 @@ def bump(version: str, digest: str, root: Path = ROOT, today: str | None = None)
     if key(was) >= key(version):
         return f"The installer installs {was} already; nothing was changed."
     image = re.escape(meta["teme"]["image"])
-    if len(re.findall(rf"^(\s*image: ){image}:{re.escape(was)}$", compose, re.M)) != 4:
-        raise RuntimeError("The Compose file doesn't run the release meta.json names in each of its four Teme parts; nothing was changed.")
+    pinned = rf"^(\s*image: {image}:){re.escape(was)}@sha256:[0-9a-f]{{64}}$"
+    if len(re.findall(pinned, compose, re.M)) != 5:
+        raise RuntimeError("The Compose file doesn't run the release meta.json names in each of its five Teme parts; nothing was changed.")
 
     major, minor, patch = (int(part) for part in str(meta["version"]).split("."))
     installer = f"{major}.{minor}.{patch + 1}"
@@ -57,7 +58,7 @@ def bump(version: str, digest: str, root: Path = ROOT, today: str | None = None)
     meta["teme"]["version"] = version
     meta["teme"]["digest"] = digest
     meta_file.write_text(json.dumps(meta, indent=4) + "\n", encoding="utf-8", newline="\n")
-    compose_file.write_text(re.sub(rf"^(\s*image: {image}:){re.escape(was)}$", rf"\g<1>{version}", compose, flags=re.M), encoding="utf-8", newline="\n")
+    compose_file.write_text(re.sub(pinned, rf"\g<1>{version}@{digest}", compose, flags=re.M), encoding="utf-8", newline="\n")
 
     readme_file = root / "README.md"
     if readme_file.exists():

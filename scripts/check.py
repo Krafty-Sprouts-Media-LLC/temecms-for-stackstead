@@ -17,32 +17,42 @@ META = ROOT / "meta.json"
 README = ROOT / "README.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 
-# The parts that run Teme, and what each one runs.
-PARTS = {
+# The parts that run the site, in the order the file gives them (web first: the release step runs in a copy of the
+# deploy group's first part), and what each one runs.
+SITE = {
     "web": None,
     "worker": ["/usr/local/lib/teme/queue-workers", "php", "artisan", "queue:work", "--tries=3", "--max-time=3600", "--memory=512"],
     "worker-long": ["php", "artisan", "queue:work", "database-long", "--queue=long", "--tries=3", "--max-time=3600", "--memory=512"],
     "scheduler": ["php", "artisan", "schedule:work"],
 }
-GRACE = {"web": "30s", "worker": "6m", "worker-long": "6m", "scheduler": "30m"}
-HEALTH = {"web": "teme-healthcheck", "worker": "healthcheck-queue", "worker-long": "healthcheck-queue", "scheduler": "healthcheck-schedule"}
-LIMITS = {"web": ("1", "1g"), "worker": ("0.5", "768m"), "worker-long": ("0.5", "1536m"), "scheduler": ("0.25", "512m")}
-
-# What every part of the site needs; the three ${...} are the Shared variables a person sets.
-ENVIRONMENT = {
-    "APP_URL": "${TEME_URL}",
-    "APP_KEY": "${TEME_APP_KEY}",
-    "DB_HOST": "teme-db",
-    "DB_PORT": "5432",
-    "DB_DATABASE": "app",
-    "DB_USERNAME": "teme",
-    "DB_PASSWORD": "${TEME_DB_PASSWORD}",
-    "TEME_VERIFY_DATABASE": "app_verify",
-    "PGCONNECT_TIMEOUT": "3",
-    "PAGE_CACHE_DRIVER": "static",
+PARTS = [*SITE, "installer"]
+GRACE = {"web": "30s", "worker": "6m", "worker-long": "6m", "scheduler": "30m", "installer": "2m"}
+HEALTH = {
+    "web": ["CMD", "teme-healthcheck"],
+    "worker": ["CMD", "healthcheck-queue"],
+    "worker-long": ["CMD", "healthcheck-queue"],
+    "scheduler": ["CMD", "healthcheck-schedule"],
+    "installer": ["CMD", "test", "-f", "/tmp/teme-installer-ready"],
 }
-REQUIRED = {"TEME_URL", "TEME_APP_KEY", "TEME_DB_PASSWORD"}
-VOLUMES = ["media:/var/www/html/storage/app", "page-cache:/var/www/html/storage/page-cache"]
+LIMITS = {"web": ("1", "1g"), "worker": ("0.5", "768m"), "worker-long": ("0.5", "1536m"), "scheduler": ("0.25", "512m"), "installer": ("0.5", "1g")}
+ONE_COPY = {"scheduler", "installer"}
+GROUP = {"deploy-group": "teme", "release-step": "php artisan teme:deploy"}
+
+URL = "${TEME_URL:?set TEME_URL to the site's https:// address}"
+CORE = {"APP_URL": URL, "APP_KEY": "${APP_KEY}", "PGCONNECT_TIMEOUT": "3", "PAGE_CACHE_DRIVER": "static", "TEME_EXTENSIONS_PATH": "/var/teme/extensions"}
+# The settings Teme's media disks read: every part that runs the site passes each, empty when unset.
+MEDIA = [
+    "MEDIA_STORAGE", "MEDIA_DISK", "MEDIA_ORIGINALS_DISK", "MEDIA_URL",
+    "MEDIA_BUCKET", "MEDIA_ORIGINALS_BUCKET", "MEDIA_BUCKET_ROOT", "MEDIA_ORIGINALS_BUCKET_ROOT",
+    "MEDIA_BUCKET_ENDPOINT", "MEDIA_BUCKET_REGION", "MEDIA_BUCKET_PATH_STYLE",
+    "MEDIA_BUCKET_ACCESS_KEY_ID", "MEDIA_BUCKET_SECRET_ACCESS_KEY", "MEDIA_BUCKET_URL", "MEDIA_BUCKET_ACL",
+]
+# The installer's whole environment: the core, its role, and empty values that keep the site's secrets out of it
+# when they are Shared variables.
+INSTALLER = {**CORE, "TEME_EXTENSIONS_ROLE": "installer", "MEDIA_BUCKET_ACCESS_KEY_ID": "", "MEDIA_BUCKET_SECRET_ACCESS_KEY": "", "MAIL_PASSWORD": "", "TEME_GITHUB_TOKEN": ""}
+SITE_VOLUMES = [("media", "/var/www/html/storage/app", False), ("page-cache", "/var/www/html/storage/page-cache", False), ("extensions", "/var/teme/extensions", True)]
+# The variables a person or Stackstead must give: TEME_URL by hand, APP_KEY made on import.
+REQUIRED = {"TEME_URL", "APP_KEY"}
 
 # Stackstead's importer (internal/compose/plan.go) refuses a file with any other key.
 TOP_KEYS = {"version", "name", "services", "networks", "volumes", "secrets", "configs"}
@@ -54,9 +64,8 @@ SERVICE_KEYS = set("""annotations attach blkio_config build cap_add cap_drop cgr
     oom_score_adj pid pids_limit platform ports post_start pre_stop privileged profiles pull_policy read_only restart
     runtime scale security_opt shm_size stdin_open stop_grace_period stop_signal storage_opt sysctls tmpfs tty ulimits
     user userns_mode uts volumes volumes_from working_dir""".split())
-# Of those, the ones this file may use: the rest are accepted but not carried over, or reported as not supported, so a
-# file that used them would run differently from how it reads.
-CARRIED = {"image", "command", "environment", "volumes", "ports", "healthcheck", "stop_grace_period", "deploy"}
+# Of those, the ones this file may use: Stackstead carries each over as written.
+CARRIED = {"image", "command", "entrypoint", "user", "environment", "volumes", "ports", "healthcheck", "stop_grace_period", "deploy", "depends_on", "x-stackstead"}
 MAKERS_TALK = re.compile(r"\bI-\d+|\bwe\b|decided|the owner|for now|not finished|\b20\d\d-\d\d-\d\d\b", re.I)
 SEMVER = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 
@@ -68,7 +77,7 @@ def problem(sentence: str) -> None:
 
 
 def to_bytes(size: str) -> int:
-    """A Compose size such as 768m or 1g, in bytes, as docker compose config writes it."""
+    """A Compose size such as 768m or 1g, in bytes."""
     found = re.fullmatch(r"(\d+)([kmg]?)", size.lower())
     if found is None:
         return -1
@@ -90,8 +99,8 @@ def compose() -> dict:
 
 
 def raw_keys(text: str) -> tuple:
-    """The file's top-level keys and each service's keys, read as plain YAML would: Docker Compose's output adds
-    keys of its own, so they are read from the text."""
+    """The file's top-level keys, and each service's keys in the order written, read from the text: Docker Compose's
+    output adds keys of its own and loses the order."""
     top = re.findall(r"^([A-Za-z_][\w-]*):", text, re.M)
     services = {}
     block = re.search(r"^services:\n(.*?)(?=^\S|\Z)", text, re.M | re.S)
@@ -110,10 +119,10 @@ def check_meta() -> dict:
     if list(meta.keys()) != ["id", "name", "version", "teme", "compose"]:
         problem("meta.json must have id, name, version, teme and compose, in that order.")
     if not SEMVER.fullmatch(str(meta.get("version"))):
-        problem("meta.json's version isn't the installer's own version, such as 1.0.0.")
+        problem("meta.json's version isn't the installer's own version, such as 1.1.0.")
     teme = meta.get("teme", {})
     if not SEMVER.fullmatch(str(teme.get("version"))):
-        problem("meta.json's teme.version isn't a Teme release, such as 1.7.0.")
+        problem("meta.json's teme.version isn't a Teme release, such as 1.8.1.")
     if teme.get("image") != "ghcr.io/temecms/teme":
         problem("meta.json's teme.image must be ghcr.io/temecms/teme.")
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", str(teme.get("digest"))):
@@ -135,58 +144,84 @@ def check_compose(meta: dict) -> None:
             if key not in SERVICE_KEYS and not key.startswith("x-"):
                 problem(f"{name}: {key} makes Stackstead refuse the file.")
             elif key not in CARRIED:
-                problem(f"{name}: {key} is not carried over by Stackstead's import; leave it out.")
+                problem(f"{name}: {key} is not one this file uses; Stackstead may not carry it over as written.")
+    if list(keys)[:1] != ["web"]:
+        problem("web must be the file's first service: the release step runs in a copy of the group's first part.")
 
-    # The values, without comment lines: Stackstead reads ${...} in values only.
     values = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
-    if re.search(r"\$\{[A-Za-z_][A-Za-z0-9_]*[:?-]", values):
-        problem("Stackstead fills only plain ${NAME}: a ${NAME:-default} or ${NAME:?message} would be left as written.")
-    named = set(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", values))
-    if named != REQUIRED:
-        problem(f"The file must name exactly the Shared variables {', '.join(sorted(REQUIRED))}; it names {', '.join(sorted(named))}.")
-    if "@sha256" in text or ":latest" in text:
-        problem("Stackstead's import reads an image as name:tag: no digest and no latest in the file.")
+    for name, form in re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)([^}]*)\}", values):
+        if name in REQUIRED:
+            continue
+        if name not in MEDIA or form != ":-" + ("server" if name == "MEDIA_STORAGE" else ""):
+            problem(f"${{{name}{form}}}: only {', '.join(sorted(REQUIRED))} are required; a media setting has its default.")
+    if re.search(r"(?<!\$)\$[A-Za-z_]", values):
+        problem("Stackstead fills ${NAME} only: a bare $NAME is left as written.")
+    if ":latest" in text:
+        problem("The file names a latest tag.")
 
     services = compose()["services"]
     if sorted(services) != sorted([*PARTS, "teme-db"]):
         problem(f"The file must have exactly {', '.join(PARTS)} and teme-db.")
         return
-    image = f"{meta['teme']['image']}:{meta['teme']['version']}"
-    for name, command in PARTS.items():
+    image = f"{meta['teme']['image']}:{meta['teme']['version']}@{meta['teme']['digest']}"
+    for name in PARTS:
         service = services[name]
         if service.get("image") != image:
-            problem(f"{name} must run {image}, the release meta.json names.")
-        if service.get("command") != command:
-            problem(f"{name}'s command must be {command}.")
+            problem(f"{name} must run {image}, the release and digest meta.json names.")
+        if sorted(service.get("depends_on", {})) != ["teme-db"]:
+            problem(f"{name} must depend on teme-db alone, so it is linked to it and gets DATABASE_URL.")
         environment = service.get("environment", {})
-        for key, value in ENVIRONMENT.items():
-            if environment.get(key) != value:
-                problem(f"{name} must set {key} to {value}.")
-        for forbidden in ("DATABASE_URL", "DB_URL", "TEME_EXTENSIONS_PATH", "TEME_UPDATER_PLATFORM"):
+        for forbidden in ("DATABASE_URL", "DB_URL", "DB_HOST", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD", "TEME_UPDATER_PLATFORM"):
             if forbidden in environment:
-                problem(f"{name} must not set {forbidden}.")
-        mounted = [f"{v['source']}:{v['target']}" for v in service.get("volumes", [])]
-        if mounted != VOLUMES:
-            problem(f"{name} must mount {', '.join(VOLUMES)}.")
-        if service.get("depends_on"):
-            problem(f"{name} must not depend on anything: depends_on links it to the database, whose DATABASE_URL would replace Teme's own login.")
-        test = service.get("healthcheck", {}).get("test", [])
-        if test != ["CMD", HEALTH[name]]:
-            problem(f"{name}'s health check must be CMD {HEALTH[name]}.")
+                problem(f"{name} must not set {forbidden}: the login comes from teme-db's DATABASE_URL.")
+        if service.get("healthcheck", {}).get("test") != HEALTH[name]:
+            problem(f"{name}'s health check must be {' '.join(HEALTH[name])}.")
         if service.get("stop_grace_period") != GRACE[name]:
             problem(f"{name}'s stop_grace_period must be {GRACE[name]}.")
         limits = service.get("deploy", {}).get("resources", {}).get("limits", {})
         cpus, memory = LIMITS[name]
         if str(limits.get("cpus")) != cpus or to_bytes(str(limits.get("memory"))) != to_bytes(memory):
             problem(f"{name}'s limits must be {cpus} CPUs and {memory}.")
+        block = service.get("x-stackstead", {})
+        wanted = {**GROUP, **({"one-copy-at-a-time": True} if name in ONE_COPY else {})}
+        if block != wanted:
+            problem(f"{name}'s x-stackstead must be {wanted}.")
+
+    for name, command in SITE.items():
+        service = services[name]
+        if service.get("command") != command or service.get("entrypoint") or service.get("user"):
+            problem(f"{name} must run {command} through the image's own entrypoint and user.")
+        environment = service.get("environment", {})
+        for key, value in CORE.items():
+            if environment.get(key) != value:
+                problem(f"{name} must set {key} to {value}.")
+        for media in MEDIA:
+            default = "server" if media == "MEDIA_STORAGE" else ""
+            if environment.get(media) != f"${{{media}:-{default}}}":
+                problem(f"{name} must pass {media}, defaulting to {default or 'empty'}.")
+        mounted = [(v["source"], v["target"], bool(v.get("read_only"))) for v in service.get("volumes", [])]
+        if mounted != SITE_VOLUMES:
+            problem(f"{name} must mount media and page-cache, and extensions read-only.")
+    if services["web"]["environment"].get("PHP_FPM_PM_MAX_CHILDREN") != "10":
+        problem("web must set PHP_FPM_PM_MAX_CHILDREN to 10.")
     ports = services["web"].get("ports", [])
     if len(ports) != 1 or ports[0].get("target") != 8080 or ports[0].get("published"):
         problem("web's one port must be 8080, unpublished: Stackstead serves it at its address.")
-    for name in ("worker", "worker-long", "scheduler"):
+    for name in PARTS[1:]:
         if services[name].get("ports"):
             problem(f"{name} must have no port.")
-    if services["web"]["environment"].get("PHP_FPM_PM_MAX_CHILDREN") != "10":
-        problem("web must set PHP_FPM_PM_MAX_CHILDREN to 10.")
+
+    installer = services["installer"]
+    if installer.get("user") != "9990:9990":
+        problem("The installer must run as its own user, 9990:9990.")
+    if installer.get("entrypoint") != ["php", "artisan", "teme:installer"] or installer.get("command"):
+        problem("The installer's entrypoint must be php artisan teme:installer, with no command.")
+    if installer.get("environment", {}) != INSTALLER:
+        problem(f"The installer's environment must be exactly {', '.join(INSTALLER)}, its secrets empty.")
+    mounted = [(v["source"], v["target"], bool(v.get("read_only"))) for v in installer.get("volumes", [])]
+    if mounted != [("extensions", "/var/teme/extensions", False)]:
+        problem("The installer must mount extensions alone, and write it.")
+
     db = services["teme-db"]
     if db.get("image") != "postgres:18" or set(db) - {"image", "networks", "command", "entrypoint"}:
         problem("teme-db must be image postgres:18 alone, so Stackstead offers it as a managed PostgreSQL 18.")
@@ -199,17 +234,12 @@ def check_words(meta: dict) -> None:
     readme = README.read_text(encoding="utf-8")
     if MAKERS_TALK.search(readme):
         problem("README.md reads as notes between its makers.")
-    for name in sorted(REQUIRED):
-        if f"`{name}`" not in readme:
-            problem(f"README.md must say how to set {name}.")
+    if "`TEME_URL`" not in readme:
+        problem("README.md must say how to set TEME_URL.")
     if f"Teme {meta['teme']['version']}" not in readme:
         problem("README.md must name the Teme release the installer installs.")
-    for statement in ("CREATE ROLE teme LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS",
-                      "CREATE DATABASE app_verify OWNER teme", "ALTER SCHEMA public OWNER TO teme"):
-        if statement not in readme:
-            problem(f"README.md must give the statement {statement}.")
     if "php artisan teme:deploy" not in readme:
-        problem("README.md must give the release step, php artisan teme:deploy.")
+        problem("README.md must name the release step, php artisan teme:deploy.")
 
 
 def check_registry(meta: dict) -> None:
