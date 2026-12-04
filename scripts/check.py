@@ -25,21 +25,31 @@ SITE = {
     "worker-long": ["php", "artisan", "queue:work", "database-long", "--queue=long", "--tries=3", "--max-time=3600", "--memory=512"],
     "scheduler": ["php", "artisan", "schedule:work"],
 }
-PARTS = [*SITE, "installer"]
-GRACE = {"web": "30s", "worker": "6m", "worker-long": "6m", "scheduler": "30m", "installer": "2m"}
+PARTS = [*SITE, "installer", "updater"]
+GRACE = {"web": "30s", "worker": "6m", "worker-long": "6m", "scheduler": "30m", "installer": "2m", "updater": "1m"}
 HEALTH = {
     "web": ["CMD", "teme-healthcheck"],
     "worker": ["CMD", "healthcheck-queue"],
     "worker-long": ["CMD", "healthcheck-queue"],
     "scheduler": ["CMD", "healthcheck-schedule"],
     "installer": ["CMD", "test", "-f", "/tmp/teme-installer-ready"],
+    # Off, as in Teme's own files: a crashed updater must never make the host replace a site that works.
+    "updater": None,
 }
-LIMITS = {"web": ("1", "1g"), "worker": ("0.5", "768m"), "worker-long": ("0.5", "1536m"), "scheduler": ("0.25", "512m"), "installer": ("0.5", "1g")}
-ONE_COPY = {"scheduler", "installer"}
+LIMITS = {
+    "web": ("1", "1g"), "worker": ("0.5", "768m"), "worker-long": ("0.5", "1536m"),
+    "scheduler": ("0.25", "512m"), "installer": ("0.5", "1g"), "updater": ("0.25", "256m"),
+}
+ONE_COPY = {"scheduler", "installer", "updater"}
 GROUP = {"deploy-group": "teme", "release-step": "php artisan teme:deploy"}
 
 URL = "${TEME_URL:?set TEME_URL to the site's https:// address}"
-CORE = {"APP_URL": URL, "APP_KEY": "${APP_KEY}", "PGCONNECT_TIMEOUT": "3", "PAGE_CACHE_DRIVER": "static", "TEME_EXTENSIONS_PATH": "/var/teme/extensions"}
+CORE = {
+    "APP_URL": URL, "APP_KEY": "${APP_KEY}", "PGCONNECT_TIMEOUT": "3", "PAGE_CACHE_DRIVER": "static",
+    "TEME_EXTENSIONS_PATH": "/var/teme/extensions",
+    # The deploy token is the updater's alone, so every other part sets it empty.
+    "TEME_STACKSTEAD_TOKEN": "",
+}
 # The settings Teme's media disks read: every part that runs the site passes each, empty when unset.
 MEDIA = [
     "MEDIA_STORAGE", "MEDIA_DISK", "MEDIA_ORIGINALS_DISK", "MEDIA_URL",
@@ -51,8 +61,20 @@ MEDIA = [
 # when they are Shared variables.
 INSTALLER = {**CORE, "TEME_EXTENSIONS_ROLE": "installer", "MEDIA_BUCKET_ACCESS_KEY_ID": "", "MEDIA_BUCKET_SECRET_ACCESS_KEY": "", "MAIL_PASSWORD": "", "TEME_GITHUB_TOKEN": ""}
 SITE_VOLUMES = [("media", "/var/www/html/storage/app", False), ("page-cache", "/var/www/html/storage/page-cache", False), ("extensions", "/var/teme/extensions", True)]
-# The variables a person or Stackstead must give: TEME_URL by hand, APP_KEY made on import.
-REQUIRED = {"TEME_URL", "APP_KEY"}
+# The updater's whole environment: Teme's address, key and connection timeout, the platform and the panel's address,
+# and empty values that keep the site's secrets out of it. The deploy token is never in the file: it is pasted in
+# Settings › Updates, or set on this part alone. Written as a required ${...}, Stackstead's import would make a random
+# value for it, because its name holds TOKEN, and that value would win over the pasted one.
+UPDATER = {
+    "APP_URL": URL, "APP_KEY": "${APP_KEY}", "PGCONNECT_TIMEOUT": "3",
+    "TEME_UPDATER_PLATFORM": "stackstead",
+    "TEME_STACKSTEAD_URL": "${TEME_STACKSTEAD_URL:?set TEME_STACKSTEAD_URL to the Stackstead panel's https:// address}",
+    "MEDIA_BUCKET_ACCESS_KEY_ID": "", "MEDIA_BUCKET_SECRET_ACCESS_KEY": "", "MAIL_PASSWORD": "", "TEME_GITHUB_TOKEN": "",
+}
+# A deploy token's shape: never anywhere in the repository.
+TOKEN_SHAPE = re.compile(r"\bss_[dp]_[A-Za-z0-9]{8,}")
+# The variables a person or Stackstead must give: TEME_URL and TEME_STACKSTEAD_URL by hand, APP_KEY made on import.
+REQUIRED = {"TEME_URL", "TEME_STACKSTEAD_URL", "APP_KEY"}
 
 # Stackstead's importer (internal/compose/plan.go) refuses a file with any other key.
 TOP_KEYS = {"version", "name", "services", "networks", "volumes", "secrets", "configs"}
@@ -171,10 +193,18 @@ def check_compose(meta: dict) -> None:
         if sorted(service.get("depends_on", {})) != ["teme-db"]:
             problem(f"{name} must depend on teme-db alone, so it is linked to it and gets DATABASE_URL.")
         environment = service.get("environment", {})
-        for forbidden in ("DATABASE_URL", "DB_URL", "DB_HOST", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD", "TEME_UPDATER_PLATFORM"):
+        for forbidden in ("DATABASE_URL", "DB_URL", "DB_HOST", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD"):
             if forbidden in environment:
                 problem(f"{name} must not set {forbidden}: the login comes from teme-db's DATABASE_URL.")
-        if service.get("healthcheck", {}).get("test") != HEALTH[name]:
+        if name != "updater" and ("TEME_UPDATER_PLATFORM" in environment or "TEME_STACKSTEAD_URL" in environment):
+            problem(f"{name} must not set the updater's settings.")
+        if environment.get("TEME_STACKSTEAD_TOKEN", ""):
+            problem(f"{name} must not give TEME_STACKSTEAD_TOKEN a value: the deploy token is never written in the file.")
+        health = service.get("healthcheck", {})
+        if HEALTH[name] is None:
+            if health.get("disable") is not True:
+                problem(f"{name}'s health check must be off.")
+        elif health.get("test") != HEALTH[name]:
             problem(f"{name}'s health check must be {' '.join(HEALTH[name])}.")
         if service.get("stop_grace_period") != GRACE[name]:
             problem(f"{name}'s stop_grace_period must be {GRACE[name]}.")
@@ -225,9 +255,27 @@ def check_compose(meta: dict) -> None:
     if mounted != [("extensions", "/var/teme/extensions", False)]:
         problem("The installer must mount extensions alone, and write it.")
 
+    updater = services["updater"]
+    if updater.get("command") != ["php", "artisan", "teme:updater"] or updater.get("entrypoint") or updater.get("user"):
+        problem("The updater must run php artisan teme:updater through the image's own entrypoint and user.")
+    if updater.get("environment", {}) != UPDATER:
+        problem(f"The updater's environment must be exactly {', '.join(UPDATER)}, its secrets empty and no token.")
+    if updater.get("volumes"):
+        problem("The updater mounts no volume: it only calls Stackstead's deploy API.")
+
     db = services["teme-db"]
     if db.get("image") != "postgres:18" or set(db) - {"image", "networks", "command", "entrypoint"}:
         problem("teme-db must be image postgres:18 alone, so Stackstead offers it as a managed PostgreSQL 18.")
+
+
+def check_no_tokens() -> None:
+    """No file the repository tracks holds anything shaped like a Stackstead token."""
+    tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    names = tracked.stdout.splitlines() if tracked.returncode == 0 else [str(p.relative_to(ROOT)) for p in ROOT.rglob("*") if p.is_file() and ".git" not in p.parts]
+    for name in names:
+        path = ROOT / name
+        if path.is_file() and TOKEN_SHAPE.search(path.read_text(encoding="utf-8", errors="ignore")):
+            problem(f"{name} holds something shaped like a Stackstead token (ss_d_… or ss_p_…): never write a token into the repository.")
 
 
 def check_words(meta: dict) -> None:
@@ -259,6 +307,7 @@ def main(argv: list) -> int:
     meta = check_meta()
     check_compose(meta)
     check_words(meta)
+    check_no_tokens()
     if "--registry" in argv:
         check_registry(meta)
     for sentence in problems:

@@ -153,7 +153,7 @@ class BumpTest(unittest.TestCase):
         self.assertEqual("The installer installs 99.0.0 now.", said)
         self.assertEqual({"version": "99.0.0", "image": "ghcr.io/temecms/teme", "digest": DIGEST}, meta["teme"])
         self.assertEqual(self.next, meta["version"])
-        self.assertEqual(5, compose.count(f"image: ghcr.io/temecms/teme:99.0.0@{DIGEST}"))
+        self.assertEqual(6, compose.count(f"image: ghcr.io/temecms/teme:99.0.0@{DIGEST}"))
         self.assertNotIn(f"teme:{self.was}", compose)
         self.assertIn("Teme 99.0.0", readme)
         self.assertIn(f"## {self.next} — 2026-12-01\n\n- Installs Teme 99.0.0.\n", changelog)

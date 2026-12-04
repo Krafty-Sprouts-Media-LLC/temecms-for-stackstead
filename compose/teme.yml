@@ -1,8 +1,12 @@
 # TemeCMS on Stackstead: import this file with Import Compose file.
 # Guide: the README of temecms-for-stackstead.
 #
-# Before the first deploy, set one Shared variable of the environment:
-#   TEME_URL   the site's address, with https://
+# Before the first deploy, set two Shared variables of the environment:
+#   TEME_URL             the site's address, with https://
+#   TEME_STACKSTEAD_URL  the Stackstead panel's address, with https://, for
+#                        the updater
+# The updater's deploy token is never written here: paste it in Teme's
+# Settings › Updates, or set TEME_STACKSTEAD_TOKEN on the updater part alone.
 # Stackstead makes APP_KEY when it imports the file, and every part signs in
 # to teme-db with a login of its own that owns Teme's tables.
 #
@@ -36,6 +40,9 @@ x-teme-environment: &teme-environment
     MEDIA_BUCKET_SECRET_ACCESS_KEY: ${MEDIA_BUCKET_SECRET_ACCESS_KEY:-}
     MEDIA_BUCKET_URL: ${MEDIA_BUCKET_URL:-}
     MEDIA_BUCKET_ACL: ${MEDIA_BUCKET_ACL:-}
+    # The deploy token is the updater's alone: empty here even when it is a
+    # Shared variable.
+    TEME_STACKSTEAD_TOKEN: ''
 
 # Every part that runs the site sees the same media and page cache, and reads
 # the plugins and themes the installer writes.
@@ -176,6 +183,7 @@ services:
             MEDIA_BUCKET_SECRET_ACCESS_KEY: ''
             MAIL_PASSWORD: ''
             TEME_GITHUB_TOKEN: ''
+            TEME_STACKSTEAD_TOKEN: ''
         volumes:
             - extensions:/var/teme/extensions
         healthcheck:
@@ -190,6 +198,40 @@ services:
                 limits:
                     cpus: '0.5'
                     memory: 1g
+        x-stackstead:
+            <<: *teme-group
+            one-copy-at-a-time: true
+
+    # Carries out an update asked for from the admin's Update button: it deploys
+    # the new release's tag to the deploy group through Stackstead's deploy API,
+    # follows that deployment, and deploys the old tag again if the new release
+    # isn't healthy. It reads the deploy token pasted in Settings › Updates, or
+    # TEME_STACKSTEAD_TOKEN set on this part's own variables. It mounts no
+    # volume, and its own empty values keep the media keys and the mail
+    # password out of it. Its health check is off, so a crashed updater never
+    # makes Stackstead replace a site that works.
+    updater:
+        image: ghcr.io/temecms/teme:1.13.0@sha256:7fa69ef725a8d463ef185ea1313bb939d562181dba712c3162a4bdba40d97313
+        command: ['php', 'artisan', 'teme:updater']
+        environment:
+            APP_URL: ${TEME_URL:?set TEME_URL to the site's https:// address}
+            APP_KEY: ${APP_KEY}
+            PGCONNECT_TIMEOUT: '3'
+            TEME_UPDATER_PLATFORM: stackstead
+            TEME_STACKSTEAD_URL: ${TEME_STACKSTEAD_URL:?set TEME_STACKSTEAD_URL to the Stackstead panel's https:// address}
+            MEDIA_BUCKET_ACCESS_KEY_ID: ''
+            MEDIA_BUCKET_SECRET_ACCESS_KEY: ''
+            MAIL_PASSWORD: ''
+            TEME_GITHUB_TOKEN: ''
+        healthcheck:
+            disable: true
+        stop_grace_period: 1m
+        depends_on: [teme-db]
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.25'
+                    memory: 256m
         x-stackstead:
             <<: *teme-group
             one-copy-at-a-time: true
