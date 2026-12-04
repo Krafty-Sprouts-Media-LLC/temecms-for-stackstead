@@ -126,6 +126,43 @@ class CheckTest(unittest.TestCase):
         self.change("image: postgres:18\n", "image: postgres:17\n")
         self.assertProblem("teme-db must be image postgres:18")
 
+    def test_the_updater_speaks_to_stackstead(self) -> None:
+        text = self.compose.read_text(encoding="utf-8")
+        self.assertIn("    updater:\n", text)
+        self.assertIn("command: ['php', 'artisan', 'teme:updater']", text)
+        self.assertIn("TEME_UPDATER_PLATFORM: stackstead", text)
+        self.assertIn("TEME_STACKSTEAD_URL: ${TEME_STACKSTEAD_URL:?", text)
+
+    def test_an_updater_removed_fails(self) -> None:
+        text = self.compose.read_text(encoding="utf-8")
+        start, end = text.index("    # Carries out an update"), text.index("    # Offered as a PostgreSQL 18")
+        self.compose.write_text(text[:start] + text[end:], encoding="utf-8")
+        self.assertProblem("The file must have exactly")
+
+    def test_an_updater_for_another_platform_fails(self) -> None:
+        self.change("TEME_UPDATER_PLATFORM: stackstead", "TEME_UPDATER_PLATFORM: dokploy")
+        self.assertProblem("The updater's environment must be exactly")
+
+    def test_an_updater_without_the_panel_address_fails(self) -> None:
+        self.change("            TEME_STACKSTEAD_URL: ${TEME_STACKSTEAD_URL:?set TEME_STACKSTEAD_URL to the Stackstead panel's https:// address}\n", "")
+        self.assertProblem("The updater's environment must be exactly")
+
+    def test_a_deploy_token_written_into_the_updater_fails(self) -> None:
+        self.change("            TEME_UPDATER_PLATFORM: stackstead\n", "            TEME_UPDATER_PLATFORM: stackstead\n            TEME_STACKSTEAD_TOKEN: ${TEME_STACKSTEAD_TOKEN}\n")
+        self.assertProblem("must not give TEME_STACKSTEAD_TOKEN a value")
+
+    def test_a_site_part_that_gets_the_deploy_token_fails(self) -> None:
+        self.change("    TEME_STACKSTEAD_TOKEN: ''\n", "")
+        self.assertProblem("must set TEME_STACKSTEAD_TOKEN to")
+
+    def test_an_updater_with_a_health_check_fails(self) -> None:
+        self.change("        healthcheck:\n            disable: true\n", "        healthcheck:\n            test: ['CMD', 'true']\n")
+        self.assertProblem("updater's health check must be off")
+
+    def test_a_token_anywhere_in_the_repository_fails(self) -> None:
+        self.change("# Changelog\n", "# Changelog\n\nss_d_" + "x" * 40 + "\n", self.root / "CHANGELOG.md")
+        self.assertProblem("shaped like a Stackstead token")
+
     def test_a_changelog_behind_meta_fails(self) -> None:
         meta = json.loads((self.root / "meta.json").read_text(encoding="utf-8"))
         meta["version"] = "9.9.9"
