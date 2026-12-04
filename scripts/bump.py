@@ -49,8 +49,8 @@ def bump(version: str, digest: str, root: Path = ROOT, today: str | None = None)
         return f"The installer installs {was} already; nothing was changed."
     image = re.escape(meta["teme"]["image"])
     pinned = rf"^(\s*image: {image}:){re.escape(was)}@sha256:[0-9a-f]{{64}}$"
-    if len(re.findall(pinned, compose, re.M)) != 5:
-        raise RuntimeError("The Compose file doesn't run the release meta.json names in each of its five Teme parts; nothing was changed.")
+    if len(re.findall(pinned, compose, re.M)) != 6:
+        raise RuntimeError("The Compose file doesn't run the release meta.json names in each of its six Teme parts; nothing was changed.")
 
     major, minor, patch = (int(part) for part in str(meta["version"]).split("."))
     installer = f"{major}.{minor}.{patch + 1}"

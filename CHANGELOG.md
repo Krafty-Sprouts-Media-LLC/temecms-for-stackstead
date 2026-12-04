@@ -2,6 +2,19 @@
 
 The installer has its own version. A change of Teme release is a new patch version that says which release it installs; a change to the installer itself is its own patch version (the middle number only for a real batch of new features). A change to the documentation alone needs no version. Each entry says whether the Compose file changed. A site keeps the release it was deployed with until you deploy a new tag.
 
+## 1.2.0 — 2026-12-04
+
+### Added (the Compose file changed)
+
+- An `updater` part, for Teme 1.13.0 and later: the admin's **Update** button now updates a site on Stackstead. It deploys the new release's tag to the deploy group through Stackstead's deploy API, follows the deployment, and deploys the old tag again if the new release isn't healthy. It runs one copy at a time, mounts no volume, and has its health check off, so a crashed updater never makes Stackstead replace a site that works.
+- `TEME_STACKSTEAD_URL`, the Stackstead panel's address, is a second Shared variable to set at install.
+- A new install step: make a deploy token for the site's deploy group and paste it in Teme's **Settings › Updates**. The token is never written into the file, and every part but the updater sets `TEME_STACKSTEAD_TOKEN` empty.
+- **Deploy a tag** stays the way to choose a version by hand.
+
+## 1.1.2 — 2026-12-04
+
+- Installs Teme 1.13.0.
+
 ## 1.1.1 — 2026-11-28
 
 ### Changed (the Compose file changed)

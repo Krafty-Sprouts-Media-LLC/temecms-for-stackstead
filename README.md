@@ -1,6 +1,6 @@
 # TemeCMS for Stackstead
 
-Install [Teme](https://github.com/temecms/teme) on [Stackstead](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead). Teme is a content management system built on Laravel and PostgreSQL. This repository holds one Compose file, [`compose/teme.yml`](compose/teme.yml), which you import into a Stackstead environment. It makes five parts from Teme's image, which is public, and a PostgreSQL 18 that Stackstead runs and backs up:
+Install [Teme](https://github.com/temecms/teme) on [Stackstead](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead). Teme is a content management system built on Laravel and PostgreSQL. This repository holds one Compose file, [`compose/teme.yml`](compose/teme.yml), which you import into a Stackstead environment. It makes six parts from Teme's image, which is public, and a PostgreSQL 18 that Stackstead runs and backs up:
 
 | Part | What it does |
 |---|---|
@@ -9,15 +9,16 @@ Install [Teme](https://github.com/temecms/teme) on [Stackstead](https://github.c
 | `worker-long` | The long jobs' queue. |
 | `scheduler` | Every timed job, Teme's own backups among them. One copy at a time. |
 | `installer` | Installs the plugins and themes asked for from the admin, as its own user. One copy at a time. |
+| `updater` | Carries out an update asked for with the admin's **Update** button, through Stackstead's deploy API. One copy at a time. |
 | `teme-db` | PostgreSQL 18, run by Stackstead. |
 
-It installs Teme 1.8.1, pinned by its tag and digest. These instructions follow Stackstead's own guides: *Import a Compose file*, *Run an app*, *Databases*, *Domains and HTTPS*, *Mail* and *Backups*.
+It installs Teme 1.13.0, pinned by its tag and digest. These instructions follow Stackstead's own guides: *Import a Compose file*, *Run an app*, *Databases*, *Domains and HTTPS*, *Mail* and *Backups*.
 
 ## What you need
 
 - A Stackstead server that shows **Online**, with ports 80 and 443 open. It must be **amd64**: Teme's image is built for amd64 only, and Stackstead refuses it on an arm64 server.
 - To be an **owner or admin** of the workspace: you make a managed database.
-- About 5 GB of memory free on the server: the parts' limits add up to 4.75 GB, and the database's to 512 MB. Most of it is a ceiling, not what the site uses.
+- About 5.5 GB of memory free on the server: the parts' limits add up to 5 GB, and the database's to 512 MB. Most of it is a ceiling, not what the site uses.
 
 ## Install
 
@@ -38,26 +39,44 @@ The import does the rest from the file:
 
 - It makes `APP_KEY`, the key that opens everything Teme encrypts, as a secret of the environment.
 - It links every part to `teme-db`. Each part signs in with its own user, which isn't a superuser and acts as the role that owns the tables, so every part shares them.
-- It puts the five Teme parts in the deploy group `teme`, with the release step `php artisan teme:deploy`. It runs the scheduler and the installer one copy at a time.
+- It puts the six Teme parts in the deploy group `teme`, with the release step `php artisan teme:deploy`. It runs the scheduler, the installer and the updater one copy at a time.
 
 **Keep `APP_KEY`.** Copy it from **Variables** (owners and admins can **Reveal** it) into your password manager. A site restored without it loses every key and password it saved.
 
-### 3. Set the site's address
+### 3. Set the two addresses
 
-On the project page, under **Shared variables** for `production`, add `TEME_URL`: the site's address, with `https://`. Until your own domain is set up, use the temporary address Stackstead gives `web`, for example `https://web.203-0-113-7.sslip.io`. The deploy is blocked until it is set.
+On the project page, under **Shared variables** for `production`, add:
+
+- `TEME_URL`: the site's address, with `https://`. Until your own domain is set up, use the temporary address Stackstead gives `web`, for example `https://web.203-0-113-7.sslip.io`.
+- `TEME_STACKSTEAD_URL`: your Stackstead panel's own address, with `https://`, the one you open the dashboard at. The updater calls it.
+
+The deploy is blocked until both are set.
 
 ### 4. Mail and web's health check
 
-- For `web`, `worker`, `worker-long` and `scheduler`, open **Settings, Variables** and turn on **Use the workspace's mail** (Stackstead's *Mail* guide). Leave it off for `installer`. Without mail, Teme writes password resets, invitations and backup alerts to its log instead of sending them.
+- For `web`, `worker`, `worker-long` and `scheduler`, open **Settings, Variables** and turn on **Use the workspace's mail** (Stackstead's *Mail* guide). Leave it off for `installer` and `updater`. Without mail, Teme writes password resets, invitations and backup alerts to its log instead of sending them.
 - On `web`, open **Settings, Health check** and choose **http: a path answers**, path `/up`, port `8080`. A Compose file can only give a command check, which the file does, and which works too; the http check is Stackstead's way for a site. The other parts keep their command checks: they have no web side.
 
 ### 5. Deploy
 
-Deploy the environment from the staged changes bar. `teme-db` starts first. Then the release step migrates the empty database in a copy of `web`, and the five parts start.
+Deploy the environment from the staged changes bar. `teme-db` starts first. Then the release step migrates the empty database in a copy of `web`, and the six parts start.
 
 ### 6. Make the first account
 
 Open the deployment's log: the release step's output ends with the setup page's address and a setup code. Open the address, enter the code, and fill in the form. You are signed in as the site's administrator, and the site opens to readers.
+
+### 7. Switch on the Update button
+
+The updater needs a **deploy token**: a key that lets it deploy the site's own deploy group, `teme`, and nothing else (no settings, no logs, no other app).
+
+1. In Stackstead, open **Settings, API tokens**, and choose **New token**.
+2. Under **Kind**, choose **Deploy**. Name it after the site, for example `Blog updater`. Under **What it may deploy**, choose the group: `Group: web, worker, worker-long, scheduler, installer, updater (Blog / production)`. Choose when it **Expires** (**Never**, or a number of days), then **Create token**.
+3. Copy the token, which starts with `ss_d_`. Stackstead shows it once.
+4. In Teme's admin, open **Settings › Updates**, paste it as the **Stackstead deploy token**, and save. Teme asks for your password again, and keeps the token encrypted.
+
+Settings › Updates says when the panel's address can't be reached, or when the token is wrong or isn't a deploy token for the group. Instead of pasting it in the admin, you can set it as `TEME_STACKSTEAD_TOKEN`, marked **Secret**, on the **`updater` part's own Variables**; a token set there wins over the pasted one. Never set it as a Shared variable: the other parts set it empty, so it would reach no one, and it belongs to the updater alone.
+
+A deploy token stops working if the person who made it leaves the workspace or becomes a viewer. Make a new one then, and paste it again.
 
 ## Your own domain
 
@@ -69,13 +88,19 @@ Teme makes every address from `TEME_URL`, so nothing in your content changes.
 
 ## Updates
 
-Teme's admin shows new releases under **Tools › Updates**. Its **Update** button can't update a site on Stackstead yet: it says to update from the host's panel. To update:
+Teme's admin shows new releases under **Tools › Updates**, and a banner says when one is out. Read the release notes first: if a release needs maintenance mode, they say so (step 3 below).
 
-1. Read the release notes. If a release needs maintenance mode, they say so.
-2. Open `web`'s menu, **Deploy a tag**, and type the new release, for example `1.8.2` (no `v`). The deploy group deploys together. The release step backs up when it must and migrates, while the old release keeps serving; then the new parts start. A tag replaces the digest the file pinned: the parts run what that tag points at.
-3. **A release that needs maintenance mode:** before deploying it, open `web`'s **Settings** and set **Before the release step** to `php artisan down` and **After each deploy** to `php artisan up`. The after-step runs even when the deploy fails, so the site always comes back; pages are served from the page cache meanwhile. Clear both once the release is out, or every deploy takes the site down for a moment. Teme's image already keeps maintenance mode in its database, so every copy sees it.
+**From the admin.** With the deploy token saved (install step 7), choose **Tools › Updates › Update to …**. Teme asks for your password again, records the request, and emails every administrator. Within a minute the updater asks Stackstead to deploy the new release's tag to the deploy group, and Tools › Updates shows each step as Stackstead takes it: the release step (which backs up when it must, and migrates) while the old release keeps serving, then the six parts on the new release. If the new release isn't healthy, the updater deploys the old release's tag again, and the page says so. The deployment also shows in `web`'s **Deployments** in Stackstead, as started by the token.
 
-If something goes wrong, **Roll back** in `web`'s Deployments runs the release before. Teme's migrations only add, so the older release runs on the newer database; a release that can't be rolled back this way says so in its notes.
+**By hand, to choose a version yourself.** Open `web`'s menu, **Deploy a tag**, and type the release, for example `1.13.1` (no `v`). The deploy group deploys together, the same way. Use it to move to a release the admin doesn't offer, or when the Update button can't run.
+
+Either way, a tag replaces the digest the file pinned: the parts run what that tag points at.
+
+1. Read the release notes.
+2. Update from the admin, or deploy the tag by hand.
+3. **A release that needs maintenance mode:** before updating, open `web`'s **Settings** and set **Before the release step** to `php artisan down` and **After each deploy** to `php artisan up`. The after-step runs even when the deploy fails, so the site always comes back; pages are served from the page cache meanwhile. Clear both once the release is out, or every deploy takes the site down for a moment. Teme's image already keeps maintenance mode in its database, so every copy sees it.
+
+If something goes wrong after an update that succeeded, **Roll back** in `web`'s Deployments runs the release before, or Tools › Updates offers **Roll back** as an update to the release before. Teme's migrations only add, so the older release runs on the newer database; a release that can't be rolled back this way says so in its notes.
 
 This repository moves to each new Teme release (see [CHANGELOG.md](CHANGELOG.md)). A site you have installed keeps its own release until you deploy a new tag.
 
@@ -129,7 +154,7 @@ Stackstead's *Move from Dokploy* can copy a Compose stack's volumes. But the Dok
 | The plugin installer checks installed plugins before the site starts ([#881](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/881)) | Stackstead starts a group's parts together, so on an update `web` may start a moment before the installer has checked the installed plugins and themes against the new release. A first install has none, so it only matters on updates of a site with plugins installed from the admin. |
 | Installing from the repository with **Add an app** ([#897](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/897)) | Install through **Import a Compose file** (step 2). |
 
-The admin's **Update** button is Teme's to add, not Stackstead's: Stackstead can start a deploy and report how it went, and Teme's updater doesn't speak to it yet ([temecms/teme#837](https://github.com/temecms/teme/issues/837)). Until it does, update with **Deploy a tag**.
+Stackstead doesn't yet report each part's health to a deploy token, so after an update from the admin the workers, the scheduler and the installer count as healthy once Stackstead says the deployment succeeded; the site itself must still answer on the new release before the update counts as done.
 
 ## Your site's settings
 
@@ -148,6 +173,7 @@ Each part's limits, from the file:
 | `worker-long` | 0.5 | 1.5 GB |
 | `scheduler` | 0.25 | 512 MB |
 | `installer` | 0.5 | 1 GB |
+| `updater` | 0.25 | 256 MB |
 
 Change them in each part's **Settings, Resources & copies**. `web` runs at most 10 PHP workers (`PHP_FPM_PM_MAX_CHILDREN`), which fit in 1 GB; raise it by about 10 for each extra gigabyte. `worker` runs as many queue workers as `TEME_QUEUE_WORKERS` says (1 to 8), each needing about 512 MB.
 
