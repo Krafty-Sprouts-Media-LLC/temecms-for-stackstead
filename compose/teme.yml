@@ -57,7 +57,7 @@ x-teme-group: &teme-group
 
 services:
     web:
-        image: ghcr.io/temecms/teme:1.13.0@sha256:7fa69ef725a8d463ef185ea1313bb939d562181dba712c3162a4bdba40d97313
+        image: ghcr.io/temecms/teme:1.17.2@sha256:a104d08404e15ab3c09f3e7531969351c69a08f8bfb33ec769ca3e732428218b
         environment:
             <<: *teme-environment
             # About 80 MB each, so 10 fit in 1 GB. Raise it with the memory limit.
@@ -87,7 +87,7 @@ services:
     # The default queue: as many workers as TEME_QUEUE_WORKERS says (1 to 8),
     # each about 512 MB.
     worker:
-        image: ghcr.io/temecms/teme:1.13.0@sha256:7fa69ef725a8d463ef185ea1313bb939d562181dba712c3162a4bdba40d97313
+        image: ghcr.io/temecms/teme:1.17.2@sha256:a104d08404e15ab3c09f3e7531969351c69a08f8bfb33ec769ca3e732428218b
         command:
             [
                 '/usr/local/lib/teme/queue-workers',
@@ -115,7 +115,7 @@ services:
     # The long jobs' own worker, on the long queue's own connection. Without
     # it, long jobs wait for ever.
     worker-long:
-        image: ghcr.io/temecms/teme:1.13.0@sha256:7fa69ef725a8d463ef185ea1313bb939d562181dba712c3162a4bdba40d97313
+        image: ghcr.io/temecms/teme:1.17.2@sha256:a104d08404e15ab3c09f3e7531969351c69a08f8bfb33ec769ca3e732428218b
         command:
             [
                 'php',
@@ -144,7 +144,7 @@ services:
     # Every timed job, backups among them; its grace period lets a backup in
     # progress finish. One copy at a time, so two never run side by side.
     scheduler:
-        image: ghcr.io/temecms/teme:1.13.0@sha256:7fa69ef725a8d463ef185ea1313bb939d562181dba712c3162a4bdba40d97313
+        image: ghcr.io/temecms/teme:1.17.2@sha256:a104d08404e15ab3c09f3e7531969351c69a08f8bfb33ec769ca3e732428218b
         command: ['php', 'artisan', 'schedule:work']
         environment: *teme-environment
         volumes: *teme-volumes
@@ -169,7 +169,7 @@ services:
     # the mail password and the GitHub token out of it, even when they are
     # Shared variables; Composer, which it runs, gets none of the site's.
     installer:
-        image: ghcr.io/temecms/teme:1.13.0@sha256:7fa69ef725a8d463ef185ea1313bb939d562181dba712c3162a4bdba40d97313
+        image: ghcr.io/temecms/teme:1.17.2@sha256:a104d08404e15ab3c09f3e7531969351c69a08f8bfb33ec769ca3e732428218b
         user: '9990:9990'
         entrypoint: ['php', 'artisan', 'teme:installer']
         environment:
@@ -211,7 +211,7 @@ services:
     # password out of it. Its health check is off, so a crashed updater never
     # makes Stackstead replace a site that works.
     updater:
-        image: ghcr.io/temecms/teme:1.13.0@sha256:7fa69ef725a8d463ef185ea1313bb939d562181dba712c3162a4bdba40d97313
+        image: ghcr.io/temecms/teme:1.17.2@sha256:a104d08404e15ab3c09f3e7531969351c69a08f8bfb33ec769ca3e732428218b
         command: ['php', 'artisan', 'teme:updater']
         environment:
             APP_URL: ${TEME_URL:?set TEME_URL to the site's https:// address}
