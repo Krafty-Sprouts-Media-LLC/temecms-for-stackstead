@@ -25,10 +25,9 @@ IMAGE = f"{META['teme']['image']}:{META['teme']['version']}@{META['teme']['diges
 def copy_of_repository() -> Path:
     """The files the scripts read, in a folder of their own."""
     root = Path(tempfile.mkdtemp())
-    (root / "compose").mkdir()
     for name in ("meta.json", "README.md", "CHANGELOG.md"):
         shutil.copy(ROOT / name, root / name)
-    shutil.copy(ROOT / "compose" / "teme.yml", root / "compose" / "teme.yml")
+    shutil.copy(ROOT / "compose.yml", root / "compose.yml")
     return root
 
 
@@ -49,7 +48,7 @@ def problems_in(root: Path) -> list:
 class CheckTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = copy_of_repository()
-        self.compose = self.root / "compose" / "teme.yml"
+        self.compose = self.root / "compose.yml"
 
     def tearDown(self) -> None:
         shutil.rmtree(self.root)
@@ -184,7 +183,7 @@ class BumpTest(unittest.TestCase):
         said = bump.bump("99.0.0", DIGEST, self.root, today="2026-12-01")
 
         meta = json.loads((self.root / "meta.json").read_text(encoding="utf-8"))
-        compose = (self.root / "compose" / "teme.yml").read_text(encoding="utf-8")
+        compose = (self.root / "compose.yml").read_text(encoding="utf-8")
         readme = (self.root / "README.md").read_text(encoding="utf-8")
         changelog = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertEqual("The installer installs 99.0.0 now.", said)

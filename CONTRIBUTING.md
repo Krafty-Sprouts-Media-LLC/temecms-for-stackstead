@@ -4,7 +4,7 @@
 
 | File | What it is |
 |---|---|
-| `compose/teme.yml` | The Compose file people import into Stackstead. |
+| `compose.yml` | The Compose file people import into Stackstead. |
 | `meta.json` | The installer's own version, the Teme release it installs, and that release's image digest. |
 | `scripts/check.py` | Checks the installer before it is published. |
 | `scripts/bump.py` | Moves the installer to a new Teme release. |

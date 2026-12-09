@@ -2,6 +2,12 @@
 
 The installer has its own version. A change of Teme release is a new patch version that says which release it installs; a change to the installer itself is its own patch version (the middle number only for a real batch of new features). A change to the documentation alone needs no version. Each entry says whether the Compose file changed. A site keeps the release it was deployed with until you deploy a new tag.
 
+## 1.2.2 — 2026-12-09
+
+### Changed (the Compose file moved; its contents did not change)
+
+- The Compose file is now `compose.yml` at the top of the repository, not `compose/teme.yml`, so Stackstead's **Add an app** finds it instead of offering to build the repository with Railpack. Import a Compose file stays the way the README installs. A site already installed needs nothing.
+
 ## 1.2.1 — 2026-12-08
 
 ### Changed (the Compose file changed)

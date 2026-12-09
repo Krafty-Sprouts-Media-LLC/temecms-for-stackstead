@@ -1,6 +1,6 @@
 # TemeCMS for Stackstead
 
-Install [Teme](https://github.com/temecms/teme) on [Stackstead](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead). Teme is a content management system built on Laravel and PostgreSQL. This repository holds one Compose file, [`compose/teme.yml`](compose/teme.yml), which you import into a Stackstead environment. It makes six parts from Teme's image, which is public, and a PostgreSQL 18 that Stackstead runs and backs up:
+Install [Teme](https://github.com/temecms/teme) on [Stackstead](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead). Teme is a content management system built on Laravel and PostgreSQL. This repository holds one Compose file, [`compose.yml`](compose.yml), at its top, which you import into a Stackstead environment. It makes six parts from Teme's image, which is public, and a PostgreSQL 18 that Stackstead runs and backs up:
 
 | Part | What it does |
 |---|---|
@@ -28,10 +28,10 @@ In Stackstead, open **Projects**, **New project**, name it (for example `Blog`),
 
 ### 2. Import the Compose file
 
-Install through **Import a Compose file**, not through **Add an app**. Add an app reads only a Compose file at the top of a repository, and today it fails on a repository with no `.env.example` ([#897](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/897)).
+Install through **Import a Compose file**. **Add an app** now finds this repository's `compose.yml`, but it hasn't been tested with this file, and Stackstead still has open bugs in Add an app for a managed database ([#1682](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/1682), [#1683](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/1683)) and for shared variables ([#1653](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/1653)). If Add an app offers to build the repository with Railpack and a port, leave it: there is no code to build.
 
 1. On the project page, with `production` chosen, open the app's **⋯** menu and choose **Import a Compose file**.
-2. Paste the whole of [`compose/teme.yml`](compose/teme.yml) and choose **Check the file**.
+2. Paste the whole of [`compose.yml`](compose.yml) and choose **Check the file**.
 3. Under **Services it will make**, set `teme-db` to **Becomes: Managed database** (PostgreSQL 18).
 4. Choose **Import, staged**.
 
