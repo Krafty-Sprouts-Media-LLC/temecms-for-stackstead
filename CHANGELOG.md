@@ -2,6 +2,13 @@
 
 The installer has its own version. A change of Teme release is a new patch version that says which release it installs; a change to the installer itself is its own patch version (the middle number only for a real batch of new features). A change to the documentation alone needs no version. Each entry says whether the Compose file changed. A site keeps the release it was deployed with until you deploy a new tag.
 
+## 1.2.3 — 2026-12-09
+
+### Changed (the Compose file changed)
+
+- Teme's address comes from Stackstead: every part sets `APP_URL` to `${PUBLIC_URL}`, `web`'s main address, which Stackstead fills at each deploy and gives every part of the deploy group. A new install deploys on its temporary address with nothing to type, and adding your own domain changes Teme's address at the next deploy. `TEME_URL` is gone; `TEME_STACKSTEAD_URL` is the only Shared variable to set.
+- A site already installed keeps the file it was imported with and its `TEME_URL`, until it imports this one.
+
 ## 1.2.2 — 2026-12-09
 
 ### Changed (the Compose file moved; its contents did not change)

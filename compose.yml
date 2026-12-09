@@ -1,8 +1,10 @@
 # TemeCMS on Stackstead: import this file with Import Compose file.
 # Guide: the README of temecms-for-stackstead.
 #
-# Before the first deploy, set two Shared variables of the environment:
-#   TEME_URL             the site's address, with https://
+# Teme's address, APP_URL, is Stackstead's PUBLIC_URL: web's main address
+# (its temporary address until you add your own domain), which every part of
+# the deploy group gets and which follows a new main address at the next
+# deploy. Before the first deploy, set one Shared variable of the environment:
 #   TEME_STACKSTEAD_URL  the Stackstead panel's address, with https://, for
 #                        the updater
 # The updater's deploy token is never written here: paste it in Teme's
@@ -18,7 +20,7 @@
 # What every part of the site reads. DATABASE_URL comes from teme-db, which
 # each part depends on.
 x-teme-environment: &teme-environment
-    APP_URL: ${TEME_URL:?set TEME_URL to the site's https:// address}
+    APP_URL: ${PUBLIC_URL}
     APP_KEY: ${APP_KEY}
     PGCONNECT_TIMEOUT: '3'
     # Visitors' real addresses. Behind Cloudflare and the panel's proxy:
@@ -176,7 +178,7 @@ services:
         user: '9990:9990'
         entrypoint: ['php', 'artisan', 'teme:installer']
         environment:
-            APP_URL: ${TEME_URL:?set TEME_URL to the site's https:// address}
+            APP_URL: ${PUBLIC_URL}
             APP_KEY: ${APP_KEY}
             PGCONNECT_TIMEOUT: '3'
             PAGE_CACHE_DRIVER: static
@@ -217,7 +219,7 @@ services:
         image: ghcr.io/temecms/teme:1.13.0@sha256:7fa69ef725a8d463ef185ea1313bb939d562181dba712c3162a4bdba40d97313
         command: ['php', 'artisan', 'teme:updater']
         environment:
-            APP_URL: ${TEME_URL:?set TEME_URL to the site's https:// address}
+            APP_URL: ${PUBLIC_URL}
             APP_KEY: ${APP_KEY}
             PGCONNECT_TIMEOUT: '3'
             TEME_UPDATER_PLATFORM: stackstead

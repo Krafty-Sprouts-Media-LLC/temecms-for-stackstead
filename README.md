@@ -43,14 +43,15 @@ The import does the rest from the file:
 
 **Keep `APP_KEY`.** Copy it from **Variables** (owners and admins can **Reveal** it) into your password manager. A site restored without it loses every key and password it saved.
 
-### 3. Set the two addresses
+### 3. Set the panel's address
+
+Teme's own address needs nothing from you. The file sets Teme's `APP_URL` to `PUBLIC_URL`, which Stackstead fills at each deploy with `web`'s main address: its temporary address (for example `https://web.203-0-113-7.sslip.io`) until you add your own domain. Every part of the deploy group gets `web`'s.
 
 On the project page, under **Shared variables** for `production`, add:
 
-- `TEME_URL`: the site's address, with `https://`. Until your own domain is set up, use the temporary address Stackstead gives `web`, for example `https://web.203-0-113-7.sslip.io`.
 - `TEME_STACKSTEAD_URL`: your Stackstead panel's own address, with `https://`, the one you open the dashboard at. The updater calls it.
 
-The deploy is blocked until both are set.
+The deploy is blocked until it is set.
 
 ### 4. Mail and web's health check
 
@@ -81,10 +82,10 @@ A deploy token stops working if the person who made it leaves the workspace or b
 ## Your own domain
 
 1. Open `web`, **Settings, Domains**, add your domain, and point its A record at the server (or let Cloudflare do it, as Stackstead's *Domains and HTTPS* guide says).
-2. Change the Shared variable `TEME_URL` to the same address, with `https://`.
-3. Deploy.
+2. Check that it is the **main** address: your first domain is, by itself; otherwise choose **Make main** in its row.
+3. Deploy. `PUBLIC_URL`, and with it Teme's address, follows the main address at each deploy.
 
-Teme makes every address from `TEME_URL`, so nothing in your content changes.
+Teme makes every address from its own address, so nothing in your content changes. Links already sent out, in emails or feeds, keep the address they were sent with; the temporary address redirects to the main one, so they still work.
 
 ## Updates
 
@@ -144,7 +145,7 @@ Stackstead's *Move from Dokploy* can copy a Compose stack's volumes. But the Dok
    ```
 
 4. Reinstall from the admin any plugin or theme the site had installed from its admin: Teme's backups don't hold the extensions folder.
-5. Add the domain on `web`, set `TEME_URL` to it, deploy, and point the domain's DNS at the Stackstead server. Then stop the site on Dokploy.
+5. Add the domain on `web`, check that it is the main address, deploy, and point the domain's DNS at the Stackstead server. Then stop the site on Dokploy.
 
 ## What Stackstead doesn't do yet
 

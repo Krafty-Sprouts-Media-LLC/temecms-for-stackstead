@@ -43,7 +43,8 @@ LIMITS = {
 ONE_COPY = {"scheduler", "installer", "updater"}
 GROUP = {"deploy-group": "teme", "release-step": "php artisan teme:deploy"}
 
-URL = "${TEME_URL:?set TEME_URL to the site's https:// address}"
+# Teme's address is Stackstead's PUBLIC_URL: web's main address, which the whole deploy group gets.
+URL = "${PUBLIC_URL}"
 CORE = {
     "APP_URL": URL, "APP_KEY": "${APP_KEY}", "PGCONNECT_TIMEOUT": "3", "PAGE_CACHE_DRIVER": "static",
     "TEME_EXTENSIONS_PATH": "/var/teme/extensions",
@@ -73,8 +74,9 @@ UPDATER = {
 }
 # A deploy token's shape: never anywhere in the repository.
 TOKEN_SHAPE = re.compile(r"\bss_[dp]_[A-Za-z0-9]{8,}")
-# The variables a person or Stackstead must give: TEME_URL and TEME_STACKSTEAD_URL by hand, APP_KEY made on import.
-REQUIRED = {"TEME_URL", "TEME_STACKSTEAD_URL", "APP_KEY"}
+# The variables a person or Stackstead must give: TEME_STACKSTEAD_URL by hand, APP_KEY made on import, PUBLIC_URL
+# set by Stackstead at each deploy.
+REQUIRED = {"PUBLIC_URL", "TEME_STACKSTEAD_URL", "APP_KEY"}
 
 # Stackstead's importer (internal/compose/plan.go) refuses a file with any other key.
 TOP_KEYS = {"version", "name", "services", "networks", "volumes", "secrets", "configs"}
@@ -285,8 +287,10 @@ def check_words(meta: dict) -> None:
     readme = README.read_text(encoding="utf-8")
     if MAKERS_TALK.search(readme):
         problem("README.md reads as notes between its makers.")
-    if "`TEME_URL`" not in readme:
-        problem("README.md must say how to set TEME_URL.")
+    if "`PUBLIC_URL`" not in readme:
+        problem("README.md must say that Teme's address is Stackstead's PUBLIC_URL.")
+    if "`TEME_URL`" in readme:
+        problem("README.md must not ask for TEME_URL: Teme's address is Stackstead's PUBLIC_URL.")
     if f"Teme {meta['teme']['version']}" not in readme:
         problem("README.md must name the Teme release the installer installs.")
     if "php artisan teme:deploy" not in readme:
