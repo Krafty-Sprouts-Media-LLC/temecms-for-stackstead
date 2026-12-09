@@ -21,6 +21,9 @@ x-teme-environment: &teme-environment
     APP_URL: ${TEME_URL:?set TEME_URL to the site's https:// address}
     APP_KEY: ${APP_KEY}
     PGCONNECT_TIMEOUT: '3'
+    # Visitors' real addresses. Behind Cloudflare and the panel's proxy:
+    # private,cloudflare. Behind the panel's proxy alone: private.
+    TRUSTED_PROXIES: private,cloudflare
     PAGE_CACHE_DRIVER: static
     TEME_EXTENSIONS_PATH: /var/teme/extensions
     # Media in object storage (Teme's object-storage guide): every part reads
