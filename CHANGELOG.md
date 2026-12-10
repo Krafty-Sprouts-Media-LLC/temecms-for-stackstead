@@ -2,6 +2,13 @@
 
 The installer has its own version. A change of Teme release is a new patch version that says which release it installs; a change to the installer itself is its own patch version (the middle number only for a real batch of new features). A change to the documentation alone needs no version. Each entry says whether the Compose file changed. A site keeps the release it was deployed with until you deploy a new tag.
 
+## 1.2.4 — 2026-12-10
+
+### Changed (only the Compose file's comments changed)
+
+- The repository is now `temecms/temecms-for-stackstead`, beside Teme's image, so Stackstead's **Add an app** sees that every part runs the owner's image and builds nothing: no Railpack part beside the seven (Stackstead #1686). GitHub sends the old address here.
+- The README installs with **Add an app**, the only way into today's Stackstead, which has no projects to import into first. It says what Add an app should show, the memory each part gets with a small site's sizes, and that `TEME_STACKSTEAD_URL` is the one variable to give.
+
 ## 1.2.3 — 2026-12-09
 
 ### Changed (the Compose file changed)

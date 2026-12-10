@@ -12,66 +12,70 @@ Install [Teme](https://github.com/temecms/teme) on [Stackstead](https://github.c
 | `updater` | Carries out an update asked for with the admin's **Update** button, through Stackstead's deploy API. One copy at a time. |
 | `teme-db` | PostgreSQL 18, run by Stackstead. |
 
-It installs Teme 1.13.0, pinned by its tag and digest. These instructions follow Stackstead's own guides: *Import a Compose file*, *Run an app*, *Databases*, *Domains and HTTPS*, *Mail* and *Backups*.
+It installs Teme 1.13.0, pinned by its tag and digest. These instructions follow Stackstead's own guides: *Add an app*, *Run an app*, *Databases*, *Domains and HTTPS*, *Mail* and *Backups*.
 
 ## What you need
 
 - A Stackstead server that shows **Online**, with ports 80 and 443 open. It must be **amd64**: Teme's image is built for amd64 only, and Stackstead refuses it on an arm64 server.
 - To be an **owner or admin** of the workspace: you make a managed database.
-- About 5.5 GB of memory free on the server: the parts' limits add up to 5 GB, and the database's to 512 MB. Most of it is a ceiling, not what the site uses.
+- About 5.5 GB of memory free on the server for the file's limits, or about 2.7 GB for a small site's (install step 3). Most of it is a ceiling, not what the site uses.
 
 ## Install
 
-### 1. Make the project
+Install with Stackstead's **Add an app**, from this repository. Stackstead 1.12.2 reads `compose.yml` and makes the seven parts from it, and nothing else: every part runs Teme's image, so nothing is built. On an older Stackstead, check the memory each part gets before you deploy (step 3).
 
-In Stackstead, open **Projects**, **New project**, name it (for example `Blog`), and add an environment called `production` on your server.
+### 1. Choose the repository
 
-### 2. Import the Compose file
+In Stackstead, choose **New**, then **App** (or **Add an app** on the **Apps** page). Under **Where its code is**, keep **GitHub** and choose `temecms/temecms-for-stackstead`. Stackstead's GitHub app must be added to the `temecms` organisation (**Settings, GitHub**, **Add an account or organisation**); if it was made for one organisation only, make it public on GitHub first (Stackstead [#1690](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/1690)).
 
-Install through **Import a Compose file**. **Add an app** now finds this repository's `compose.yml`, but it hasn't been tested with this file, and Stackstead still has open bugs in Add an app for a managed database ([#1682](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/1682), [#1683](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/1683)) and for shared variables ([#1653](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/1653)). If Add an app offers to build the repository with Railpack and a port, leave it: there is no code to build.
+### 2. Check what it read
 
-1. On the project page, with `production` chosen, open the app's **⋯** menu and choose **Import a Compose file**.
-2. Paste the whole of [`compose.yml`](compose.yml) and choose **Check the file**.
-3. Under **Services it will make**, set `teme-db` to **Becomes: Managed database** (PostgreSQL 18).
-4. Choose **Import, staged**.
+Under **Read just now** it says it found a Compose file with 7 services, and that every part runs an image, so nothing is built here. Under **What it is**:
 
-The import does the rest from the file:
+- `web`, **Public**: the site and the admin, on port 8080.
+- `worker`, `worker-long`, `scheduler`, `installer` and `updater`, **Private**.
+- **PostgreSQL 18**, **Run by Stackstead**: backed up every night. Leave **Run it as a plain part** off.
 
-- It makes `APP_KEY`, the key that opens everything Teme encrypts, as a secret of the environment.
-- It links every part to `teme-db`. Each part signs in with its own user, which isn't a superuser and acts as the role that owns the tables, so every part shares them.
-- It puts the six Teme parts in the deploy group `teme`, with the release step `php artisan teme:deploy`. It runs the scheduler, the installer and the updater one copy at a time.
+If it also offers a part built by Railpack, with a port to fill, leave the page and don't deploy: there is no code in this repository to build (Stackstead [#1686](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/1686)).
 
-**Keep `APP_KEY`.** Copy it from **Variables** (owners and admins can **Reveal** it) into your password manager. A site restored without it loses every key and password it saved.
+### 3. Memory
 
-### 3. Set the panel's address
+Each part starts with the limit the file gives it: `web` 1 GB, `installer` 1 GB, `worker` 768 MB, `worker-long` 1.5 GB, `scheduler` 512 MB, `updater` 256 MB, and the database 512 MB, about 5.5 GB in all. These are ceilings, not what an idle site uses, but Stackstead keeps that much room for the app on the server. Never go below 256 MB for a Teme part: signing in alone needs 64 MB for the password's hash, plus PHP's own memory.
 
-Teme's own address needs nothing from you. The file sets Teme's `APP_URL` to `PUBLIC_URL`, which Stackstead fills at each deploy with `web`'s main address: its temporary address (for example `https://web.203-0-113-7.sslip.io`) until you add your own domain. Every part of the deploy group gets `web`'s.
+For a small site, these are enough to start with (estimates, not measured): `web` 512 MB, `worker` 512 MB, `worker-long` 512 MB, `scheduler` 256 MB, `installer` 512 MB, `updater` 128 MB, the database 256 MB, about 2.7 GB in all. If you give `web` less than 1 GB, also lower its PHP workers once it is added: set `PHP_FPM_PM_MAX_CHILDREN` on `web`'s **Variables** to `3` for 512 MB (each worker needs about 80 MB, plus 64 MB while it signs someone in). Raise both again as the site grows.
 
-On the project page, under **Shared variables** for `production`, add:
+### 4. Variables and the release step
 
-- `TEME_STACKSTEAD_URL`: your Stackstead panel's own address, with `https://`, the one you open the dashboard at. The updater calls it.
+- **The panel's address:** `TEME_STACKSTEAD_URL` is the one variable it asks for, tagged **Needed**. Give your Stackstead panel's own address, with `https://`, the one you open the dashboard at. The updater calls it.
+- **Teme's own address** needs nothing from you. The file sets Teme's `APP_URL` to `PUBLIC_URL`, which Stackstead fills at each deploy with `web`'s main address: its temporary address (for example `https://web.203-0-113-7.sslip.io`) until you add your own domain. Every part of the app gets `web`'s.
+- **`APP_KEY`**, the key that opens everything Teme encrypts, is made by Stackstead.
+- **Release step:** `php artisan teme:deploy`, read from the file. Leave it as it is.
 
-The deploy is blocked until it is set.
+Every part is linked to the database. Each signs in with its own user, which isn't a superuser and acts as the role that owns the tables, so every part shares them. The scheduler, the installer and the updater run one copy at a time, and the installer runs as its own user, `9990`.
 
-### 4. Mail and web's health check
+### 5. Deploy
+
+Choose **Deploy**. The database starts first. Then the release step migrates the empty database in a copy of `web`, and the six Teme parts start.
+
+**Keep `APP_KEY`.** Copy it from the app's **Variables** (owners and admins can **Reveal** it) into your password manager. A site restored without it loses every key and password it saved.
+
+### 6. Mail and web's health check
+
+Once it is added, change these, then deploy again:
 
 - For `web`, `worker`, `worker-long` and `scheduler`, open **Settings, Variables** and turn on **Use the workspace's mail** (Stackstead's *Mail* guide). Leave it off for `installer` and `updater`. Without mail, Teme writes password resets, invitations and backup alerts to its log instead of sending them.
 - On `web`, open **Settings, Health check** and choose **http: a path answers**, path `/up`, port `8080`. A Compose file can only give a command check, which the file does, and which works too; the http check is Stackstead's way for a site. The other parts keep their command checks: they have no web side.
 
-### 5. Deploy
+### 7. Make the first account
 
-Deploy the environment from the staged changes bar. `teme-db` starts first. Then the release step migrates the empty database in a copy of `web`, and the six parts start.
+Open the first deployment's log: the release step's output ends with the setup page's address and a setup code. Open the address, enter the code, and fill in the form. You are signed in as the site's administrator, and the site opens to readers.
 
-### 6. Make the first account
-
-Open the deployment's log: the release step's output ends with the setup page's address and a setup code. Open the address, enter the code, and fill in the form. You are signed in as the site's administrator, and the site opens to readers.
-
-### 7. Switch on the Update button
+### 8. Switch on the Update button
 
 The updater needs a **deploy token**: a key that lets it deploy the site's own deploy group, `teme`, and nothing else (no settings, no logs, no other app).
 
 1. In Stackstead, open **Settings, API tokens**, and choose **New token**.
-2. Under **Kind**, choose **Deploy**. Name it after the site, for example `Blog updater`. Under **What it may deploy**, choose the group: `Group: web, worker, worker-long, scheduler, installer, updater (Blog / production)`. Choose when it **Expires** (**Never**, or a number of days), then **Create token**.
+2. Under **Kind**, choose **Deploy**. Name it after the site, for example `teme updater`. Under **What it may deploy**, choose the group: `Group: web, worker, worker-long, scheduler, installer, updater (your app / production)`. Choose when it **Expires** (**Never**, or a number of days), then **Create token**.
 3. Copy the token, which starts with `ss_d_`. Stackstead shows it once.
 4. In Teme's admin, open **Settings › Updates**, paste it as the **Stackstead deploy token**, and save. Teme asks for your password again, and keeps the token encrypted.
 
@@ -127,7 +131,7 @@ Teme can prove its backups each week by restoring one into a spare database. Sta
    GRANT CONNECT ON DATABASE app_verify TO app_data;
    ```
 
-3. Add four Shared variables: `TEME_VERIFY_DATABASE` = `app_verify`, `TEME_VERIFY_DB_HOST` = `teme-db`, `TEME_VERIFY_DB_USERNAME` = `teme_verify`, and `TEME_VERIFY_DB_PASSWORD` = the password, marked **Secret**. Deploy.
+3. In the app's **Variables**, add four variables shared by every part (**Goes to** all of them): `TEME_VERIFY_DATABASE` = `app_verify`, `TEME_VERIFY_DB_HOST` = `teme-db`, `TEME_VERIFY_DB_USERNAME` = `teme_verify`, and `TEME_VERIFY_DB_PASSWORD` = the password, marked **Secret**. Deploy.
 
 Teme empties `app_verify` before and after each test, so never keep anything of yours there. It never uses the site's own `DATABASE_URL` for it, and it refuses a database whose name doesn't end in `_verify`.
 
@@ -136,7 +140,7 @@ Teme empties `app_verify` before and after each test, so never keep anything of 
 Stackstead's *Move from Dokploy* can copy a Compose stack's volumes. But the Dokploy installer's PostgreSQL is part of its stack, and this installer uses a database Stackstead runs. So move the site with Teme's own backup, which carries both:
 
 1. On the Dokploy site, set up Teme's backups to an S3 place (if they aren't), and take one: **Tools › Backups**. Note the release it runs, and its `APP_KEY` (on Dokploy's Environment tab).
-2. Install on Stackstead as above. Before the first deploy, set the environment's `APP_KEY` in **Variables** to the Dokploy site's, in place of the one the import made. Deploy with **Deploy a tag** set to the Dokploy site's release.
+2. Install on Stackstead as above, but don't make the first account. Then set `APP_KEY` in the app's **Variables** to the Dokploy site's, in place of the one Stackstead made, and deploy with **Deploy a tag** set to the Dokploy site's release.
 3. Open a terminal in `web` and restore, naming the same place (Teme's [Restoring and moving](https://github.com/temecms/teme/blob/main/docs/guides/operators/restore-and-moving.md) lists the options):
 
    ```sh
@@ -153,13 +157,12 @@ Stackstead's *Move from Dokploy* can copy a Compose stack's volumes. But the Dok
 |---|---|
 | A spare database for the weekly test restore ([#733](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/733)) | Left off; you can make it once by hand, above. |
 | The plugin installer checks installed plugins before the site starts ([#881](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/881)) | Stackstead starts a group's parts together, so on an update `web` may start a moment before the installer has checked the installed plugins and themes against the new release. A first install has none, so it only matters on updates of a site with plugins installed from the admin. |
-| Installing from the repository with **Add an app** ([#897](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/897)) | Install through **Import a Compose file** (step 2). |
 
 Stackstead doesn't yet report each part's health to a deploy token, so after an update from the admin the workers, the scheduler and the installer count as healthy once Stackstead says the deployment succeeded; the site itself must still answer on the new release before the update counts as done.
 
 ## Your site's settings
 
-Any Teme setting in Teme's [Configuring Teme](https://github.com/temecms/teme/blob/main/docs/guides/operators/configure.md) can be added as a Shared variable of the environment, and reaches every part after the next deploy. The media settings (`MEDIA_*`) are already named in the file, so a Shared value reaches the four site parts, and the installer keeps the bucket's keys out. `TEME_GITHUB_TOKEN` (optional; it only raises GitHub's limit when Teme asks for new releases) belongs on `scheduler`'s own variables.
+Any Teme setting in Teme's [Configuring Teme](https://github.com/temecms/teme/blob/main/docs/guides/operators/configure.md) can be added in the app's **Variables**, shared by every part (**Goes to** all of them), and reaches every part after the next deploy. The media settings (`MEDIA_*`) are already named in the file, so a Shared value reaches the four site parts, and the installer keeps the bucket's keys out. `TEME_GITHUB_TOKEN` (optional; it only raises GitHub's limit when Teme asks for new releases) belongs on `scheduler`'s own variables.
 
 Stackstead's proxy reaches `web` from a private address, and sends `X-Forwarded-Proto`, `X-Forwarded-For` and `X-Forwarded-Host`, which Teme believes from private addresses as it is. Behind Cloudflare's proxy, read Teme's [Cloudflare](https://github.com/temecms/teme/blob/main/docs/guides/operators/cloudflare.md) guide.
 

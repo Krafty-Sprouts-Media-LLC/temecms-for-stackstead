@@ -1,10 +1,10 @@
-# TemeCMS on Stackstead: import this file with Import Compose file.
+# TemeCMS on Stackstead: add it with Add an app, from this repository.
 # Guide: the README of temecms-for-stackstead.
 #
 # Teme's address, APP_URL, is Stackstead's PUBLIC_URL: web's main address
 # (its temporary address until you add your own domain), which every part of
 # the deploy group gets and which follows a new main address at the next
-# deploy. Before the first deploy, set one Shared variable of the environment:
+# deploy. Add an app asks for one variable, shared by every part:
 #   TEME_STACKSTEAD_URL  the Stackstead panel's address, with https://, for
 #                        the updater
 # The updater's deploy token is never written here: paste it in Teme's
