@@ -2,6 +2,10 @@
 
 The installer has its own version. A change of Teme release is a new patch version that says which release it installs; a change to the installer itself is its own patch version (the middle number only for a real batch of new features). A change to the documentation alone needs no version. Each entry says whether the Compose file changed. A site keeps the release it was deployed with until you deploy a new tag.
 
+## 1.2.8 — 2026-12-10
+
+- Installs Teme 1.23.2.
+
 ## 1.2.7 — 2026-12-10
 
 ### Changed (the Compose file changed)
