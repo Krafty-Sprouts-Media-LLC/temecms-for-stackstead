@@ -65,8 +65,6 @@ services:
         image: ghcr.io/temecms/teme:1.23.1@sha256:31cbfb4342f099e25f8bad29aee358fa2cc2e1dd10eacb3d0709788831caa444
         environment:
             <<: *teme-environment
-            # About 80 MB each, so 10 fit in 1 GB. Raise it with the memory limit.
-            PHP_FPM_PM_MAX_CHILDREN: '10'
         volumes: *teme-volumes
         # The port web answers on, for Stackstead's proxy, which publishes the
         # site itself: nothing is published on the server.
@@ -89,7 +87,7 @@ services:
                     memory: 1g
         x-stackstead: *teme-group
 
-    # The default queue: as many workers as TEME_QUEUE_WORKERS says (1 to 8),
+    # The default queue: as many workers as TEME_QUEUE_WORKERS says (1 to 8; unset, as many as the memory holds),
     # each about 512 MB.
     worker:
         image: ghcr.io/temecms/teme:1.23.1@sha256:31cbfb4342f099e25f8bad29aee358fa2cc2e1dd10eacb3d0709788831caa444
