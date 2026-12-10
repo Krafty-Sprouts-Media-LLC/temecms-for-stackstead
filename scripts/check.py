@@ -234,8 +234,8 @@ def check_compose(meta: dict) -> None:
         mounted = [(v["source"], v["target"], bool(v.get("read_only"))) for v in service.get("volumes", [])]
         if mounted != SITE_VOLUMES:
             problem(f"{name} must mount media and page-cache, and extensions read-only.")
-    if services["web"]["environment"].get("PHP_FPM_PM_MAX_CHILDREN") != "10":
-        problem("web must set PHP_FPM_PM_MAX_CHILDREN to 10.")
+    if "PHP_FPM_PM_MAX_CHILDREN" in services["web"]["environment"]:
+        problem("web must leave PHP_FPM_PM_MAX_CHILDREN to Teme, which works it out from web's memory limit.")
     if [str(port) for port in services["web"].get("expose", [])] != ["8080"]:
         problem("web must expose 8080 alone: Stackstead's proxy serves it at the site's address.")
     for name in PARTS:

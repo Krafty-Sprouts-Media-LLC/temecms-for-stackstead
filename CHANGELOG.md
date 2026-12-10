@@ -2,6 +2,12 @@
 
 The installer has its own version. A change of Teme release is a new patch version that says which release it installs; a change to the installer itself is its own patch version (the middle number only for a real batch of new features). A change to the documentation alone needs no version. Each entry says whether the Compose file changed. A site keeps the release it was deployed with until you deploy a new tag.
 
+## 1.2.6 — 2026-12-10
+
+### Changed (the Compose file changed)
+
+- `web` no longer pins 10 PHP workers. Teme 1.23.1 works them out from `web`'s memory limit: 6 in the default 1 GB, 2 in 512 MB, more when you raise it. A `PHP_FPM_PM_MAX_CHILDREN` you set on `web`'s **Variables** still wins. A site keeps its workers until you deploy this tag.
+
 ## 1.2.5 — 2026-12-10
 
 - Installs Teme 1.23.1.

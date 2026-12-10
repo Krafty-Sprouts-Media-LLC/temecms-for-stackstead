@@ -42,7 +42,7 @@ If it also offers a part built by Railpack, with a port to fill, leave the page 
 
 Each part starts with the limit the file gives it: `web` 1 GB, `installer` 1 GB, `worker` 768 MB, `worker-long` 1.5 GB, `scheduler` 512 MB, `updater` 256 MB, and the database 512 MB, about 5.5 GB in all. These are ceilings, not what an idle site uses, but Stackstead keeps that much room for the app on the server. Never go below 256 MB for a Teme part: signing in alone needs 64 MB for the password's hash, plus PHP's own memory.
 
-For a small site, these are enough to start with (estimates, not measured): `web` 512 MB, `worker` 512 MB, `worker-long` 512 MB, `scheduler` 256 MB, `installer` 512 MB, `updater` 128 MB, the database 256 MB, about 2.7 GB in all. If you give `web` less than 1 GB, also lower its PHP workers once it is added: set `PHP_FPM_PM_MAX_CHILDREN` on `web`'s **Variables** to `3` for 512 MB (each worker needs about 80 MB, plus 64 MB while it signs someone in). Raise both again as the site grows.
+For a small site, these are enough to start with (estimates, not measured): `web` 512 MB, `worker` 512 MB, `worker-long` 512 MB, `scheduler` 256 MB, `installer` 512 MB, `updater` 128 MB, the database 256 MB, about 2.7 GB in all. Teme works out `web`'s PHP workers from its memory, so a smaller or larger `web` needs nothing else changed. Raise the sizes again as the site grows.
 
 ### 4. Variables and the release step
 
@@ -179,7 +179,7 @@ Each part's limits, from the file:
 | `installer` | 0.5 | 1 GB |
 | `updater` | 0.25 | 256 MB |
 
-Change them in each part's **Settings, Resources & copies**. `web` runs at most 10 PHP workers (`PHP_FPM_PM_MAX_CHILDREN`), which fit in 1 GB; raise it by about 10 for each extra gigabyte. `worker` runs as many queue workers as `TEME_QUEUE_WORKERS` says (1 to 8), each needing about 512 MB.
+Change them in each part's **Settings, Resources & copies**. Teme works out how many PHP workers `web` runs from its memory (6 in 1 GB); to choose the number yourself, set `PHP_FPM_PM_MAX_CHILDREN` on `web`'s **Variables**. `worker` runs as many queue workers as `TEME_QUEUE_WORKERS` says (1 to 8), or, when it isn't set, as many as its memory holds, each needing about 512 MB.
 
 ## Licence
 
