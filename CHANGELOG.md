@@ -2,6 +2,15 @@
 
 The installer has its own version. A change of Teme release is a new patch version that says which release it installs; a change to the installer itself is its own patch version (the middle number only for a real batch of new features). A change to the documentation alone needs no version. Each entry says whether the Compose file changed. A site keeps the release it was deployed with until you deploy a new tag.
 
+## 1.2.7 — 2026-12-10
+
+### Changed (the Compose file changed)
+
+- Each part's memory follows what Teme was measured to use (Stackstead's reports in `docs/measurements`, #1619): `web` 768 MB (was 1 GB), `worker` 256 MB (was 768 MB), `worker-long` 512 MB (was 1.5 GB), `installer` 512 MB (was 1 GB), `updater` 128 MB (was 256 MB); `scheduler` stays at 512 MB. With a 256 MB database that is about 2.9 GB in all, not 5.5 GB. The README says what a busy site needs.
+- The queue workers restart themselves between jobs before their new limits: `--memory=192` on `worker`, `--memory=384` on `worker-long` (both were 512).
+- `web` sets `PHP_FPM_PM_MAX_CHILDREN` empty, so Teme really works out its PHP workers from its memory: 4 in 768 MB. Left unset, as in 1.2.6, Teme's image runs 20, which took `web` to 828 MB of its 1 GB with ten people signing in. Keep a memory limit on `web`: with none, the value stays empty and `web` doesn't start.
+- A site keeps its old limits until it is deployed from this tag.
+
 ## 1.2.6 — 2026-12-10
 
 ### Changed (the Compose file changed)

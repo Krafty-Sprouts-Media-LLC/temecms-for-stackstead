@@ -16,6 +16,12 @@
 # The x-stackstead block puts every Teme part in the deploy group teme, whose
 # release step is teme:deploy. web comes first: the release step runs in a
 # copy of the group's first part, with its volumes.
+#
+# Each part's memory limit was measured on a site of 200 posts, 20 pages and
+# 200 photos, with sign-ins, uploads, a plugin install and a backup, in two
+# reports in Stackstead's docs/measurements: "Memory of TemeCMS and Next.js,
+# measured" and "TemeCMS limits, follow-up". About 2.9 GB in all with a 256 MB
+# database. A busy site needs more: see the README.
 
 # What every part of the site reads. DATABASE_URL comes from teme-db, which
 # each part depends on.
@@ -65,6 +71,11 @@ services:
         image: ghcr.io/temecms/teme:1.23.1@sha256:31cbfb4342f099e25f8bad29aee358fa2cc2e1dd10eacb3d0709788831caa444
         environment:
             <<: *teme-environment
+            # Empty, so Teme works out web's PHP workers from its memory: 4 at
+            # 768 MB, 6 at 1 GB. Unset, the image's own 20 would win. Keep a
+            # memory limit on web: with none, this stays empty and PHP-FPM
+            # doesn't start. Give a number on web's Variables to choose it.
+            PHP_FPM_PM_MAX_CHILDREN: ''
         volumes: *teme-volumes
         # The port web answers on, for Stackstead's proxy, which publishes the
         # site itself: nothing is published on the server.
@@ -84,11 +95,12 @@ services:
             resources:
                 limits:
                     cpus: '1'
-                    memory: 1g
+                    memory: 768m
         x-stackstead: *teme-group
 
-    # The default queue: as many workers as TEME_QUEUE_WORKERS says (1 to 8; unset, as many as the memory holds),
-    # each about 512 MB.
+    # The default queue: as many workers as TEME_QUEUE_WORKERS says (1 to 8;
+    # unset, one for each 512 MB of the limit, so one here). A worker restarts
+    # itself between jobs once PHP holds 192 MB, before the limit is reached.
     worker:
         image: ghcr.io/temecms/teme:1.23.1@sha256:31cbfb4342f099e25f8bad29aee358fa2cc2e1dd10eacb3d0709788831caa444
         command:
@@ -99,7 +111,7 @@ services:
                 'queue:work',
                 '--tries=3',
                 '--max-time=3600',
-                '--memory=512',
+                '--memory=192',
             ]
         environment: *teme-environment
         volumes: *teme-volumes
@@ -112,11 +124,12 @@ services:
             resources:
                 limits:
                     cpus: '0.5'
-                    memory: 768m
+                    memory: 256m
         x-stackstead: *teme-group
 
     # The long jobs' own worker, on the long queue's own connection. Without
-    # it, long jobs wait for ever.
+    # it, long jobs wait for ever. It makes a photo's sizes, about 320 MB for a
+    # 24-megapixel photo, and restarts itself between jobs past 384 MB.
     worker-long:
         image: ghcr.io/temecms/teme:1.23.1@sha256:31cbfb4342f099e25f8bad29aee358fa2cc2e1dd10eacb3d0709788831caa444
         command:
@@ -128,7 +141,7 @@ services:
                 '--queue=long',
                 '--tries=3',
                 '--max-time=3600',
-                '--memory=512',
+                '--memory=384',
             ]
         environment: *teme-environment
         volumes: *teme-volumes
@@ -141,11 +154,13 @@ services:
             resources:
                 limits:
                     cpus: '0.5'
-                    memory: 1536m
+                    memory: 512m
         x-stackstead: *teme-group
 
     # Every timed job, backups among them; its grace period lets a backup in
-    # progress finish. One copy at a time, so two never run side by side.
+    # progress finish. One copy at a time, so two never run side by side. A
+    # backup runs pg_dump and restic here: about 430 MB at most, file cache
+    # aside, for a site of 880 MB of media.
     scheduler:
         image: ghcr.io/temecms/teme:1.23.1@sha256:31cbfb4342f099e25f8bad29aee358fa2cc2e1dd10eacb3d0709788831caa444
         command: ['php', 'artisan', 'schedule:work']
@@ -200,7 +215,7 @@ services:
             resources:
                 limits:
                     cpus: '0.5'
-                    memory: 1g
+                    memory: 512m
         x-stackstead:
             <<: *teme-group
             one-copy-at-a-time: true
@@ -234,7 +249,7 @@ services:
             resources:
                 limits:
                     cpus: '0.25'
-                    memory: 256m
+                    memory: 128m
         x-stackstead:
             <<: *teme-group
             one-copy-at-a-time: true

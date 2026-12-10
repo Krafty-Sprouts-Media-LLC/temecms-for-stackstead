@@ -21,8 +21,8 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 # deploy group's first part), and what each one runs.
 SITE = {
     "web": None,
-    "worker": ["/usr/local/lib/teme/queue-workers", "php", "artisan", "queue:work", "--tries=3", "--max-time=3600", "--memory=512"],
-    "worker-long": ["php", "artisan", "queue:work", "database-long", "--queue=long", "--tries=3", "--max-time=3600", "--memory=512"],
+    "worker": ["/usr/local/lib/teme/queue-workers", "php", "artisan", "queue:work", "--tries=3", "--max-time=3600", "--memory=192"],
+    "worker-long": ["php", "artisan", "queue:work", "database-long", "--queue=long", "--tries=3", "--max-time=3600", "--memory=384"],
     "scheduler": ["php", "artisan", "schedule:work"],
 }
 PARTS = [*SITE, "installer", "updater"]
@@ -36,9 +36,11 @@ HEALTH = {
     # Off, as in Teme's own files: a crashed updater must never make the host replace a site that works.
     "updater": None,
 }
+# Measured (Stackstead's docs/measurements, #1619). A queue worker's --memory stays below its limit, so it restarts
+# itself between jobs before the kernel stops it.
 LIMITS = {
-    "web": ("1", "1g"), "worker": ("0.5", "768m"), "worker-long": ("0.5", "1536m"),
-    "scheduler": ("0.25", "512m"), "installer": ("0.5", "1g"), "updater": ("0.25", "256m"),
+    "web": ("1", "768m"), "worker": ("0.5", "256m"), "worker-long": ("0.5", "512m"),
+    "scheduler": ("0.25", "512m"), "installer": ("0.5", "512m"), "updater": ("0.25", "128m"),
 }
 ONE_COPY = {"scheduler", "installer", "updater"}
 GROUP = {"deploy-group": "teme", "release-step": "php artisan teme:deploy"}
@@ -234,8 +236,9 @@ def check_compose(meta: dict) -> None:
         mounted = [(v["source"], v["target"], bool(v.get("read_only"))) for v in service.get("volumes", [])]
         if mounted != SITE_VOLUMES:
             problem(f"{name} must mount media and page-cache, and extensions read-only.")
-    if "PHP_FPM_PM_MAX_CHILDREN" in services["web"]["environment"]:
-        problem("web must leave PHP_FPM_PM_MAX_CHILDREN to Teme, which works it out from web's memory limit.")
+    # The image sets 20 itself, which would win over Teme's sizing: empty, Teme works it out from web's memory limit.
+    if services["web"]["environment"].get("PHP_FPM_PM_MAX_CHILDREN") != "":
+        problem("web must set PHP_FPM_PM_MAX_CHILDREN empty, so Teme works it out from web's memory limit instead of the image's 20.")
     if [str(port) for port in services["web"].get("expose", [])] != ["8080"]:
         problem("web must expose 8080 alone: Stackstead's proxy serves it at the site's address.")
     for name in PARTS:
