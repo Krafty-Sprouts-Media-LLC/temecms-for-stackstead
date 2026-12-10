@@ -18,7 +18,7 @@ It installs Teme 1.23.1, pinned by its tag and digest. These instructions follow
 
 - A Stackstead server that shows **Online**, with ports 80 and 443 open. It must be **amd64**: Teme's image is built for amd64 only, and Stackstead refuses it on an arm64 server.
 - To be an **owner or admin** of the workspace: you make a managed database.
-- About 5.5 GB of memory free on the server for the file's limits, or about 2.7 GB for a small site's (install step 3). Most of it is a ceiling, not what the site uses.
+- About 2.9 GB of memory free on the server for the file's limits, the database's 256 MB among them (install step 3). Most of it is a ceiling, not what the site uses: an idle site uses about 520 MB. A busy site needs more.
 
 ## Install
 
@@ -40,9 +40,18 @@ If it also offers a part built by Railpack, with a port to fill, leave the page 
 
 ### 3. Memory
 
-Each part starts with the limit the file gives it: `web` 1 GB, `installer` 1 GB, `worker` 768 MB, `worker-long` 1.5 GB, `scheduler` 512 MB, `updater` 256 MB, and the database 512 MB, about 5.5 GB in all. These are ceilings, not what an idle site uses, but Stackstead keeps that much room for the app on the server. Never go below 256 MB for a Teme part: signing in alone needs 64 MB for the password's hash, plus PHP's own memory.
+Each part starts with the limit the file gives it: `web` 768 MB, `worker` 256 MB, `worker-long` 512 MB, `scheduler` 512 MB, `installer` 512 MB and `updater` 128 MB. Give the database 256 MB when you choose its size. That is about 2.9 GB in all. These sizes were measured on a site of 200 posts, 20 pages and 200 photos, with ten people signing in at once, a plugin install and a backup, and nothing ran out of memory. They are ceilings, not what an idle site uses, but Stackstead keeps that much room for the app on the server.
 
-For a small site, these are enough to start with (estimates, not measured): `web` 512 MB, `worker` 512 MB, `worker-long` 512 MB, `scheduler` 256 MB, `installer` 512 MB, `updater` 128 MB, the database 256 MB, about 2.7 GB in all. Teme works out `web`'s PHP workers from its memory, so a smaller or larger `web` needs nothing else changed. Raise the sizes again as the site grows.
+Teme works out `web`'s PHP workers from its memory: 4 in 768 MB, 6 in 1 GB. Each signs in one person at a time, with 64 MB for the password's hash. The queue workers restart themselves between jobs before they reach their limit (`--memory=192` on `worker`, `--memory=384` on `worker-long`), so change that number with the limit.
+
+**For a busy site**, raise these in each part's **Settings, Resources & copies**:
+
+- `web` to 1 GB (6 PHP workers), when several editors sign in or work at once, or crawlers or the Fediverse ask for many pages the cache doesn't hold.
+- `worker-long` to 1 GB, when photos are larger than a 24-megapixel camera's: one of those takes it to about 320 MB.
+- The database to 512 MB, or 1 GB once the site holds many thousands of posts.
+- `scheduler` to 768 MB, once the media holds many thousands of photos: a backup's memory grows with the number of files.
+
+More memory doesn't make sign-ins faster. Signing ten people in at once keeps `web`'s 1 CPU busy, and each then takes 7 to 12 seconds, at 768 MB as at 1 GB.
 
 ### 4. Variables and the release step
 
@@ -172,14 +181,14 @@ Each part's limits, from the file:
 
 | Part | CPUs | Memory |
 |---|---|---|
-| `web` | 1 | 1 GB |
-| `worker` | 0.5 | 768 MB |
-| `worker-long` | 0.5 | 1.5 GB |
+| `web` | 1 | 768 MB |
+| `worker` | 0.5 | 256 MB |
+| `worker-long` | 0.5 | 512 MB |
 | `scheduler` | 0.25 | 512 MB |
-| `installer` | 0.5 | 1 GB |
-| `updater` | 0.25 | 256 MB |
+| `installer` | 0.5 | 512 MB |
+| `updater` | 0.25 | 128 MB |
 
-Change them in each part's **Settings, Resources & copies**. Teme works out how many PHP workers `web` runs from its memory (6 in 1 GB); to choose the number yourself, set `PHP_FPM_PM_MAX_CHILDREN` on `web`'s **Variables**. `worker` runs as many queue workers as `TEME_QUEUE_WORKERS` says (1 to 8), or, when it isn't set, as many as its memory holds, each needing about 512 MB.
+Change them in each part's **Settings, Resources & copies**. Teme works out how many PHP workers `web` runs from its memory (4 in 768 MB, 6 in 1 GB): the file sets `PHP_FPM_PM_MAX_CHILDREN` empty on `web` for that, since Teme's image would otherwise run 20. Keep a memory limit on `web`: with none, the empty value stays empty and `web` doesn't start. To choose the number yourself, set it on `web`'s **Variables**, allowing about 144 MB for each worker. `worker` runs as many queue workers as `TEME_QUEUE_WORKERS` says (1 to 8), or, when it isn't set, one for each 512 MB of its memory, so one in 256 MB.
 
 ## Licence
 
