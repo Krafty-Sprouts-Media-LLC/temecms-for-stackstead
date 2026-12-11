@@ -12,7 +12,7 @@ Install [Teme](https://github.com/temecms/teme) on [Stackstead](https://github.c
 | `updater` | Carries out an update asked for with the admin's **Update** button, through Stackstead's deploy API. One copy at a time. |
 | `teme-db` | PostgreSQL 18, run by Stackstead. |
 
-It installs Teme 1.24.1, pinned by its tag and digest. These instructions follow Stackstead's own guides: *Add an app*, *Run an app*, *Databases*, *Domains and HTTPS*, *Mail* and *Backups*.
+It installs Teme 1.24.5, pinned by its tag and digest. These instructions follow Stackstead's own guides: *Add an app*, *Run an app*, *Databases*, *Domains and HTTPS*, *Mail* and *Backups*.
 
 ## What you need
 
