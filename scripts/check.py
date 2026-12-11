@@ -71,14 +71,13 @@ SITE_VOLUMES = [("media", "/var/www/html/storage/app", False), ("page-cache", "/
 UPDATER = {
     "APP_URL": URL, "APP_KEY": "${APP_KEY}", "PGCONNECT_TIMEOUT": "3",
     "TEME_UPDATER_PLATFORM": "stackstead",
-    "TEME_STACKSTEAD_URL": "${TEME_STACKSTEAD_URL:?set TEME_STACKSTEAD_URL to the Stackstead panel's https:// address}",
+    "TEME_STACKSTEAD_URL": "${STACKSTEAD_PANEL_URL}",
     "MEDIA_BUCKET_ACCESS_KEY_ID": "", "MEDIA_BUCKET_SECRET_ACCESS_KEY": "", "MAIL_PASSWORD": "", "TEME_GITHUB_TOKEN": "",
 }
 # A deploy token's shape: never anywhere in the repository.
 TOKEN_SHAPE = re.compile(r"\bss_[dp]_[A-Za-z0-9]{8,}")
-# The variables a person or Stackstead must give: TEME_STACKSTEAD_URL by hand, APP_KEY made on import, PUBLIC_URL
-# set by Stackstead at each deploy.
-REQUIRED = {"PUBLIC_URL", "TEME_STACKSTEAD_URL", "APP_KEY"}
+# The variables Stackstead must give: APP_KEY made on import, PUBLIC_URL and STACKSTEAD_PANEL_URL set at each deploy.
+REQUIRED = {"PUBLIC_URL", "STACKSTEAD_PANEL_URL", "APP_KEY"}
 
 # Stackstead's importer (internal/compose/plan.go) refuses a file with any other key.
 TOP_KEYS = {"version", "name", "services", "networks", "volumes", "secrets", "configs"}
