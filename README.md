@@ -12,7 +12,7 @@ Install [Teme](https://github.com/temecms/teme) on [Stackstead](https://github.c
 | `updater` | Carries out an update asked for with the admin's **Update** button, through Stackstead's deploy API. One copy at a time. |
 | `teme-db` | PostgreSQL 18, run by Stackstead. |
 
-It installs Teme 1.24.1, pinned by its tag and digest. These instructions follow Stackstead's own guides: *Add an app*, *Run an app*, *Databases*, *Domains and HTTPS*, *Mail* and *Backups*.
+It installs Teme 1.24.1, pinned by its tag and digest. These instructions follow Stackstead's own guides, which are in its repository (all of them: [docs](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/tree/main/docs/site/src/content/docs)): [Add an app](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/blob/main/docs/site/src/content/docs/add-an-app.md), [Run an app](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/blob/main/docs/site/src/content/docs/run-an-app.md), [Databases](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/blob/main/docs/site/src/content/docs/databases.md), [Domains and HTTPS](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/blob/main/docs/site/src/content/docs/domains.md), [Mail](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/blob/main/docs/site/src/content/docs/mail.md) and [Backups](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/blob/main/docs/site/src/content/docs/backups.md).
 
 ## What you need
 
