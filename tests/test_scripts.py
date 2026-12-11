@@ -130,7 +130,7 @@ class CheckTest(unittest.TestCase):
         self.assertIn("    updater:\n", text)
         self.assertIn("command: ['php', 'artisan', 'teme:updater']", text)
         self.assertIn("TEME_UPDATER_PLATFORM: stackstead", text)
-        self.assertIn("TEME_STACKSTEAD_URL: ${TEME_STACKSTEAD_URL:?", text)
+        self.assertIn("TEME_STACKSTEAD_URL: ${STACKSTEAD_PANEL_URL}\n", text)
 
     def test_an_updater_removed_fails(self) -> None:
         text = self.compose.read_text(encoding="utf-8")
@@ -143,7 +143,13 @@ class CheckTest(unittest.TestCase):
         self.assertProblem("The updater's environment must be exactly")
 
     def test_an_updater_without_the_panel_address_fails(self) -> None:
-        self.change("            TEME_STACKSTEAD_URL: ${TEME_STACKSTEAD_URL:?set TEME_STACKSTEAD_URL to the Stackstead panel's https:// address}\n", "")
+        self.change("            TEME_STACKSTEAD_URL: ${STACKSTEAD_PANEL_URL}\n", "")
+        self.assertProblem("The updater's environment must be exactly")
+
+    def test_a_panel_address_to_type_fails(self) -> None:
+        # Stackstead gives the panel's address as STACKSTEAD_PANEL_URL: a variable of the updater's own would make
+        # Add an app ask for it again.
+        self.change("TEME_STACKSTEAD_URL: ${STACKSTEAD_PANEL_URL}", "TEME_STACKSTEAD_URL: ${TEME_STACKSTEAD_URL:?set it}")
         self.assertProblem("The updater's environment must be exactly")
 
     def test_a_deploy_token_written_into_the_updater_fails(self) -> None:

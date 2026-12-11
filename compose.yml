@@ -4,9 +4,9 @@
 # Teme's address, APP_URL, is Stackstead's PUBLIC_URL: web's main address
 # (its temporary address until you add your own domain), which every part of
 # the deploy group gets and which follows a new main address at the next
-# deploy. Add an app asks for one variable, shared by every part:
-#   TEME_STACKSTEAD_URL  the Stackstead panel's address, with https://, for
-#                        the updater
+# deploy. The updater's TEME_STACKSTEAD_URL is Stackstead's
+# STACKSTEAD_PANEL_URL: the panel's own address, which Stackstead 1.12.3 and
+# later gives every app part, so Add an app asks for no variable at all.
 # The updater's deploy token is never written here: paste it in Teme's
 # Settings › Updates, or set TEME_STACKSTEAD_TOKEN on the updater part alone.
 # Stackstead makes APP_KEY when it imports the file, and every part signs in
@@ -236,7 +236,7 @@ services:
             APP_KEY: ${APP_KEY}
             PGCONNECT_TIMEOUT: '3'
             TEME_UPDATER_PLATFORM: stackstead
-            TEME_STACKSTEAD_URL: ${TEME_STACKSTEAD_URL:?set TEME_STACKSTEAD_URL to the Stackstead panel's https:// address}
+            TEME_STACKSTEAD_URL: ${STACKSTEAD_PANEL_URL}
             MEDIA_BUCKET_ACCESS_KEY_ID: ''
             MEDIA_BUCKET_SECRET_ACCESS_KEY: ''
             MAIL_PASSWORD: ''

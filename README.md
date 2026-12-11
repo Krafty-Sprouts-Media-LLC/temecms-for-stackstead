@@ -22,7 +22,7 @@ It installs Teme 1.24.0, pinned by its tag and digest. These instructions follow
 
 ## Install
 
-Install with Stackstead's **Add an app**, from this repository. Stackstead 1.12.2 reads `compose.yml` and makes the seven parts from it, and nothing else: every part runs Teme's image, so nothing is built. On an older Stackstead, check the memory each part gets before you deploy (step 3).
+Install with Stackstead's **Add an app**, from this repository. Stackstead 1.12.3 or later reads `compose.yml` and makes the seven parts from it, and nothing else: every part runs Teme's image, so nothing is built. On an older Stackstead, check the memory each part gets before you deploy (step 3).
 
 ### 1. Choose the repository
 
@@ -55,7 +55,7 @@ More memory doesn't make sign-ins faster. Signing ten people in at once keeps `w
 
 ### 4. Variables and the release step
 
-- **The panel's address:** `TEME_STACKSTEAD_URL` is the one variable it asks for, tagged **Needed**. Give your Stackstead panel's own address, with `https://`, the one you open the dashboard at. The updater calls it.
+- **The panel's address** needs nothing from you. The updater's `TEME_STACKSTEAD_URL` is `STACKSTEAD_PANEL_URL`, the address you open Stackstead's dashboard at, which Stackstead gives every part and lists under **Set by Stackstead**. Add an app asks for no variable.
 - **Teme's own address** needs nothing from you. The file sets Teme's `APP_URL` to `PUBLIC_URL`, which Stackstead fills at each deploy with `web`'s main address: its temporary address (for example `https://web.203-0-113-7.sslip.io`) until you add your own domain. Every part of the app gets `web`'s.
 - **`APP_KEY`**, the key that opens everything Teme encrypts, is made by Stackstead.
 - **Release step:** `php artisan teme:deploy`, read from the file. Leave it as it is.

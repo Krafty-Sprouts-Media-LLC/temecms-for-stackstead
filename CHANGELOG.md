@@ -2,6 +2,12 @@
 
 The installer has its own version. A change of Teme release is a new patch version that says which release it installs; a change to the installer itself is its own patch version (the middle number only for a real batch of new features). A change to the documentation alone needs no version. Each entry says whether the Compose file changed. A site keeps the release it was deployed with until you deploy a new tag.
 
+## 1.2.10 — 2026-12-11
+
+### Changed (the Compose file changed)
+
+- The updater's `TEME_STACKSTEAD_URL` is `${STACKSTEAD_PANEL_URL}`, the panel's own address, which Stackstead 1.12.3 and later gives every app part. Add an app no longer asks for it, so a new install has no variable to type. A site already installed keeps the value it was given; to follow the panel's address from now on, set the updater's `TEME_STACKSTEAD_URL` to `${STACKSTEAD_PANEL_URL}` on its **Variables**.
+
 ## 1.2.9 — 2026-12-10
 
 - Installs Teme 1.24.0.
