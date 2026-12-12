@@ -6,7 +6,7 @@ The installer has its own version. A change of Teme release is a new patch versi
 
 ### Changed (the Compose file changed)
 
-- The PostgreSQL part is called `database`, not `teme-db`. Each Stackstead app has its own private network, so the plain name can't meet another app's database. The other parts reach it as `database`, and `stackstead db connect database` opens it.
+- The PostgreSQL part is called `database`, not `teme-db`. It can't collide with another app's database: Stackstead gives every environment its own private network, where parts reach each other by name, and drops any shared network a Compose file asks for. The other parts reach it as `database`, and `stackstead db connect database` opens it.
 
 ## 1.2.12 — 2026-12-11
 
