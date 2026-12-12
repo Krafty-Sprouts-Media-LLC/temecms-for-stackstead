@@ -10,7 +10,7 @@ Install [Teme](https://github.com/temecms/teme) on [Stackstead](https://github.c
 | `scheduler` | Every timed job, Teme's own backups among them. One copy at a time. |
 | `installer` | Installs the plugins and themes asked for from the admin, as its own user. One copy at a time. |
 | `updater` | Carries out an update asked for with the admin's **Update** button, through Stackstead's deploy API. One copy at a time. |
-| `teme-db` | PostgreSQL 18, run by Stackstead. |
+| `database` | PostgreSQL 18, run by Stackstead. |
 
 It installs Teme 1.24.5, pinned by its tag and digest. These instructions follow Stackstead's own guides: *Add an app*, *Run an app*, *Databases*, *Domains and HTTPS*, *Mail* and *Backups*.
 
@@ -122,14 +122,14 @@ This repository moves to each new Teme release (see [CHANGELOG.md](CHANGELOG.md)
 
 Two kinds, and you can use both.
 
-- **Stackstead's own** (its *Backups* guide): once a storage is added, `teme-db` is dumped every night and can go back to any second of the last 7 days. The `media`, `page-cache` and `extensions` volumes are copied with the parts. Stackstead also tests a restore each week. After a restore, Stackstead gives the tables back to the role that owns them by itself.
+- **Stackstead's own** (its *Backups* guide): once a storage is added, `database` is dumped every night and can go back to any second of the last 7 days. The `media`, `page-cache` and `extensions` volumes are copied with the parts. Stackstead also tests a restore each week. After a restore, Stackstead gives the tables back to the role that owns them by itself.
 - **Teme's own** (Teme's [Backups](https://github.com/temecms/teme/blob/main/docs/guides/operators/backups.md) guide): set up in the admin, run by the scheduler with restic. This is what you need to move the site to another platform. The release step runs with `web`'s volumes, so the backup Teme takes before a migration holds the media too.
 
 ### Teme's weekly test restore (optional)
 
 Teme can prove its backups each week by restoring one into a spare database. Stackstead doesn't make a second database yet ([#733](https://github.com/Krafty-Sprouts-Media-LLC/Stackstead/issues/733)). Until it does, Teme's backup screen stays amber, which is safe. To turn it on, make the database and a login for it once:
 
-1. On your computer, with the `stackstead` command signed in (Stackstead's *Databases* guide, *Connect from your computer*), open a tunnel and leave it running: `stackstead db connect teme-db`. It prints the address to use; owners and admins see the password with **Reveal password** on `teme-db`.
+1. On your computer, with the `stackstead` command signed in (Stackstead's *Databases* guide, *Connect from your computer*), open a tunnel and leave it running: `stackstead db connect database`. It prints the address to use; owners and admins see the password with **Reveal password** on `database`.
 2. Connect to the database `postgres` with `psql`, and run this, with a long random password of letters and digits in place of `PASTE-A-PASSWORD`:
 
    ```sql
@@ -140,7 +140,7 @@ Teme can prove its backups each week by restoring one into a spare database. Sta
    GRANT CONNECT ON DATABASE app_verify TO app_data;
    ```
 
-3. In the app's **Variables**, add four variables shared by every part (**Goes to** all of them): `TEME_VERIFY_DATABASE` = `app_verify`, `TEME_VERIFY_DB_HOST` = `teme-db`, `TEME_VERIFY_DB_USERNAME` = `teme_verify`, and `TEME_VERIFY_DB_PASSWORD` = the password, marked **Secret**. Deploy.
+3. In the app's **Variables**, add four variables shared by every part (**Goes to** all of them): `TEME_VERIFY_DATABASE` = `app_verify`, `TEME_VERIFY_DB_HOST` = `database`, `TEME_VERIFY_DB_USERNAME` = `teme_verify`, and `TEME_VERIFY_DB_PASSWORD` = the password, marked **Secret**. Deploy.
 
 Teme empties `app_verify` before and after each test, so never keep anything of yours there. It never uses the site's own `DATABASE_URL` for it, and it refuses a database whose name doesn't end in `_verify`.
 

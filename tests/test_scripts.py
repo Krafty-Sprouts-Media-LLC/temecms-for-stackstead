@@ -90,8 +90,8 @@ class CheckTest(unittest.TestCase):
         self.assertProblem("the release and digest meta.json names")
 
     def test_a_part_not_linked_to_the_database_fails(self) -> None:
-        self.change("        depends_on: [teme-db]\n", "")
-        self.assertProblem("must depend on teme-db alone")
+        self.change("        depends_on: [database]\n", "")
+        self.assertProblem("must depend on database alone")
 
     def test_a_part_with_its_own_login_fails(self) -> None:
         self.change("    PGCONNECT_TIMEOUT: '3'\n", "    PGCONNECT_TIMEOUT: '3'\n    DB_USERNAME: teme\n")
@@ -123,7 +123,7 @@ class CheckTest(unittest.TestCase):
 
     def test_a_database_that_isnt_postgresql_18_fails(self) -> None:
         self.change("image: postgres:18\n", "image: postgres:17\n")
-        self.assertProblem("teme-db must be image postgres:18")
+        self.assertProblem("database must be image postgres:18")
 
     def test_the_updater_speaks_to_stackstead(self) -> None:
         text = self.compose.read_text(encoding="utf-8")
