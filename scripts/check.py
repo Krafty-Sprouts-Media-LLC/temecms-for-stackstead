@@ -185,20 +185,20 @@ def check_compose(meta: dict) -> None:
         problem("The file names a latest tag.")
 
     services = compose()["services"]
-    if sorted(services) != sorted([*PARTS, "teme-db"]):
-        problem(f"The file must have exactly {', '.join(PARTS)} and teme-db.")
+    if sorted(services) != sorted([*PARTS, "database"]):
+        problem(f"The file must have exactly {', '.join(PARTS)} and database.")
         return
     image = f"{meta['teme']['image']}:{meta['teme']['version']}@{meta['teme']['digest']}"
     for name in PARTS:
         service = services[name]
         if service.get("image") != image:
             problem(f"{name} must run {image}, the release and digest meta.json names.")
-        if sorted(service.get("depends_on", {})) != ["teme-db"]:
-            problem(f"{name} must depend on teme-db alone, so it is linked to it and gets DATABASE_URL.")
+        if sorted(service.get("depends_on", {})) != ["database"]:
+            problem(f"{name} must depend on database alone, so it is linked to it and gets DATABASE_URL.")
         environment = service.get("environment", {})
         for forbidden in ("DATABASE_URL", "DB_URL", "DB_HOST", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD"):
             if forbidden in environment:
-                problem(f"{name} must not set {forbidden}: the login comes from teme-db's DATABASE_URL.")
+                problem(f"{name} must not set {forbidden}: the login comes from database's DATABASE_URL.")
         if name != "updater" and ("TEME_UPDATER_PLATFORM" in environment or "TEME_STACKSTEAD_URL" in environment):
             problem(f"{name} must not set the updater's settings.")
         if environment.get("TEME_STACKSTEAD_TOKEN", ""):
@@ -267,9 +267,9 @@ def check_compose(meta: dict) -> None:
     if updater.get("volumes"):
         problem("The updater mounts no volume: it only calls Stackstead's deploy API.")
 
-    db = services["teme-db"]
+    db = services["database"]
     if db.get("image") != "postgres:18" or set(db) - {"image", "networks", "command", "entrypoint"}:
-        problem("teme-db must be image postgres:18 alone, so Stackstead offers it as a managed PostgreSQL 18.")
+        problem("database must be image postgres:18 alone, so Stackstead offers it as a managed PostgreSQL 18.")
 
 
 def check_no_tokens() -> None:

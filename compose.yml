@@ -10,7 +10,7 @@
 # The updater's deploy token is never written here: paste it in Teme's
 # Settings › Updates, or set TEME_STACKSTEAD_TOKEN on the updater part alone.
 # Stackstead makes APP_KEY when it imports the file, and every part signs in
-# to teme-db with a login of its own that owns Teme's tables.
+# to database with a login of its own that owns Teme's tables.
 #
 # Each Teme part runs the same image, pinned by its release's tag and digest.
 # The x-stackstead block puts every Teme part in the deploy group teme, whose
@@ -23,7 +23,7 @@
 # measured" and "TemeCMS limits, follow-up". About 2.9 GB in all with a 256 MB
 # database. A busy site needs more: see the README.
 
-# What every part of the site reads. DATABASE_URL comes from teme-db, which
+# What every part of the site reads. DATABASE_URL comes from database, which
 # each part depends on.
 x-teme-environment: &teme-environment
     APP_URL: ${PUBLIC_URL}
@@ -90,7 +90,7 @@ services:
             retries: 3
             start_period: 2m
         stop_grace_period: 30s
-        depends_on: [teme-db]
+        depends_on: [database]
         deploy:
             resources:
                 limits:
@@ -119,7 +119,7 @@ services:
             test: ['CMD', 'healthcheck-queue']
             start_period: 10s
         stop_grace_period: 6m
-        depends_on: [teme-db]
+        depends_on: [database]
         deploy:
             resources:
                 limits:
@@ -149,7 +149,7 @@ services:
             test: ['CMD', 'healthcheck-queue']
             start_period: 10s
         stop_grace_period: 6m
-        depends_on: [teme-db]
+        depends_on: [database]
         deploy:
             resources:
                 limits:
@@ -170,7 +170,7 @@ services:
             test: ['CMD', 'healthcheck-schedule']
             start_period: 10s
         stop_grace_period: 30m
-        depends_on: [teme-db]
+        depends_on: [database]
         deploy:
             resources:
                 limits:
@@ -210,7 +210,7 @@ services:
             retries: 3
             start_period: 15m
         stop_grace_period: 2m
-        depends_on: [teme-db]
+        depends_on: [database]
         deploy:
             resources:
                 limits:
@@ -244,7 +244,7 @@ services:
         healthcheck:
             disable: true
         stop_grace_period: 1m
-        depends_on: [teme-db]
+        depends_on: [database]
         deploy:
             resources:
                 limits:
@@ -255,7 +255,7 @@ services:
             one-copy-at-a-time: true
 
     # Offered as a PostgreSQL 18 that Stackstead runs: choose Managed database.
-    teme-db:
+    database:
         image: postgres:18
 
 volumes:

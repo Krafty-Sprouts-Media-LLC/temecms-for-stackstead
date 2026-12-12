@@ -2,6 +2,12 @@
 
 The installer has its own version. A change of Teme release is a new patch version that says which release it installs; a change to the installer itself is its own patch version (the middle number only for a real batch of new features). A change to the documentation alone needs no version. Each entry says whether the Compose file changed. A site keeps the release it was deployed with until you deploy a new tag.
 
+## 1.2.13 — 2026-12-12
+
+### Changed (the Compose file changed)
+
+- The PostgreSQL part is called `database`, not `teme-db`. Each Stackstead app has its own private network, so the plain name can't meet another app's database. The other parts reach it as `database`, and `stackstead db connect database` opens it.
+
 ## 1.2.12 — 2026-12-11
 
 - Installs Teme 1.24.5.

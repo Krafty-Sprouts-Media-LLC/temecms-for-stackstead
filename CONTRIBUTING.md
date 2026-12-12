@@ -15,7 +15,7 @@ Stackstead's Import Compose file refuses a whole file for a key it doesn't know,
 
 - only keys the import carries over as written: `image`, `command`, `entrypoint`, `user`, `environment`, `volumes` (with `:ro`), `ports`, `healthcheck`, `stop_grace_period`, `deploy`, `depends_on`, and the `x-stackstead` block;
 - `web` first, since the release step runs in a copy of the deploy group's first part, with its volumes;
-- every Teme part linked to `teme-db` through `depends_on`, and none setting `DB_*` or `DATABASE_URL` itself;
+- every Teme part linked to `database` through `depends_on`, and none setting `DB_*` or `DATABASE_URL` itself;
 - `APP_URL` set to `${PUBLIC_URL}`, which Stackstead fills with `web`'s main address; the updater's `TEME_STACKSTEAD_URL` set to `${STACKSTEAD_PANEL_URL}`, the panel's address Stackstead gives every part, and `${APP_KEY}` the only other required variable (the import makes `APP_KEY`), and each media setting with its default. Not `${TEME_URL:-${PUBLIC_URL}}`: Stackstead's deploy doesn't fill a reference nested in a default;
 - every Teme image pinned as `name:tag@digest`, the digest the one in `meta.json`;
 - the installer alone writes `extensions`, as user 9990 with its own entrypoint, and its own empty values keep the bucket's keys, the mail password and the GitHub token out of it.
